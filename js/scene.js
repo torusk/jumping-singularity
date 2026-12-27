@@ -498,6 +498,7 @@ export class GalleryScene {
           const mesh = new THREE.InstancedMesh(geom, mat, entries.length);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.frustumCulled = false;
+          mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 200);
           mesh.userData = { sheetIdx, entries };
           this.scene.add(mesh);
           this.meshes[sheetIdx] = mesh;
@@ -594,6 +595,15 @@ export class GalleryScene {
       });
   }
 
+  _updatePointerNDC(ev) {
+    this.pointer.set(ev.clientX, ev.clientY);
+    const rect = this.canvas.getBoundingClientRect();
+    this.pointerNDC.set(
+      ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+      -((ev.clientY - rect.top) / rect.height) * 2 + 1
+    );
+  }
+
   _bindEvents() {
     window.addEventListener('resize', (this._onResize = () => this._resize()));
 
@@ -602,26 +612,23 @@ export class GalleryScene {
       (this._onPointerDown = (ev) => {
         this.isPointerDown = true;
         this.pointerMoved = false;
+        this.dragStartX = ev.clientX;
+        this.dragStartY = ev.clientY;
         this.dragLastX = ev.clientX;
         this.dragLastY = ev.clientY;
-        this.pointer.set(ev.clientX, ev.clientY);
+        this._updatePointerNDC(ev);
       })
     );
 
     window.addEventListener(
       'pointermove',
       (this._onPointerMove = (ev) => {
-        this.pointer.set(ev.clientX, ev.clientY);
-        const rect = this.canvas.getBoundingClientRect();
-        this.pointerNDC.set(
-          ((ev.clientX - rect.left) / rect.width) * 2 - 1,
-          -((ev.clientY - rect.top) / rect.height) * 2 + 1
-        );
+        this._updatePointerNDC(ev);
 
         if (this.isPointerDown && this.mode !== 'index') {
           const dx = ev.clientX - this.dragLastX;
           const dy = ev.clientY - this.dragLastY;
-          if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+          if (Math.hypot(ev.clientX - this.dragStartX, ev.clientY - this.dragStartY) > 7) {
             this.pointerMoved = true;
           }
           this.dragLastX = ev.clientX;
@@ -651,6 +658,7 @@ export class GalleryScene {
         if (!wasClick || this.mode === 'index') return;
         // キャンバス直接クリックのみ処理
         if (ev.target !== this.canvas) return;
+        this._updatePointerNDC(ev);
 
         const hitIdx = this._pickRobot();
         if (hitIdx >= 0) {
