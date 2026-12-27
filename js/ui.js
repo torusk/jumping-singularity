@@ -3,6 +3,9 @@
  * 検査カード / INDEX一覧オーバーレイ / 高度ルーラー / 光学ターゲットブラケット / INFOモーダル
  */
 
+const PUBLIC_BASE_URL = 'https://torusk.github.io/jumping-singularity';
+const SHORT_URL_CACHE_KEY = 'js_short_url_cache_v1';
+
 const REMIX_PRESETS = [
   { name: 'Signal Orange', hex: '#FF521B' },
   { name: 'Platinum White', hex: '#E8ECF2' },
@@ -28,6 +31,9 @@ export class GalleryUI {
     this.currentRobot = null;
     this.previewMode = 'square'; // 'square' | 'circle'
     this.selectedColor = null;
+    this.shortUrlCache = this._loadShortUrlCache();
+    this.shortUrlInFlight = new Map();
+    this.currentShortUrl = '';
 
     this._cacheElements();
     this._buildRulerTicks();
@@ -81,6 +87,9 @@ export class GalleryUI {
     this.inspColorName = document.getElementById('insp-color-name');
     this.inspPrompt = document.getElementById('insp-prompt');
     this.inspCopy = document.getElementById('insp-copy');
+    this.inspCopyMuse = document.getElementById('insp-copy-muse');
+    this.inspCopyUrl = document.getElementById('insp-copy-url');
+    this.inspShortUrl = document.getElementById('insp-short-url');
     this.inspDownload = document.getElementById('insp-download');
     this.inspPrev = document.getElementById('insp-prev');
     this.inspNext = document.getElementById('insp-next');
@@ -261,23 +270,25 @@ export class GalleryUI {
       this.callbacks.onStepRobot?.(1);
     });
 
-    this.inspCopy?.addEventListener('click', async () => {
+    this.inspCopyMuse?.addEventListener('click', () => {
+      this.sound.unlock();
+      if (!this.currentRobot) return;
+      const url = this._getBestUrl(this.currentRobot);
+      const msg = `${url} このリンクのアバターにして！`;
+      this._copyText(msg, this.inspCopyMuse, 'COPIED ✓');
+    });
+
+    this.inspCopyUrl?.addEventListener('click', () => {
+      this.sound.unlock();
+      if (!this.currentRobot) return;
+      const url = this._getBestUrl(this.currentRobot);
+      this._copyText(url, this.inspCopyUrl, 'COPIED ✓');
+    });
+
+    this.inspCopy?.addEventListener('click', () => {
       this.sound.unlock();
       const text = this.inspPrompt?.value || '';
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        this.inspPrompt?.select();
-        document.execCommand('copy');
-      }
-      this.sound.playCopy();
-      const orig = this.inspCopy.textContent;
-      this.inspCopy.textContent = 'COPIED ✓';
-      this.inspCopy.classList.add('is-copied');
-      setTimeout(() => {
-        this.inspCopy.textContent = orig;
-        this.inspCopy.classList.remove('is-copied');
-      }, 1500);
+      this._copyText(text, this.inspCopy, 'COPIED ✓');
     });
 
     this.inspDownload?.addEventListener('click', () => {
@@ -469,9 +480,138 @@ export class GalleryUI {
       this.inspDownload.download = `jumping-singularity-${robot.id}.jpg`;
     }
 
+    // 短縮URLを即時反映 or バックグラウンド生成
+    this._syncShortUrlForRobot(robot);
+
     // カラーチップ（抽出色＋アレンジ推奨プリセット）
     this._buildSwatches(robot);
     this.setPreviewMode(this.previewMode);
+  }
+
+  _loadShortUrlCache() {
+    const map = new Map();
+    try {
+      const raw = localStorage.getItem(SHORT_URL_CACHE_KEY);
+      if (raw) {
+        const obj = JSON.parse(raw);
+        Object.entries(obj).forEach(([k, v]) => {
+          if (typeof v === 'string' && v.startsWith('http')) map.set(k, v);
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return map;
+  }
+
+  _saveShortUrlCache() {
+    try {
+      const obj = Object.fromEntries(this.shortUrlCache.entries());
+      localStorage.setItem(SHORT_URL_CACHE_KEY, JSON.stringify(obj));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  _getPublicFullUrl(robot) {
+    return `${PUBLIC_BASE_URL}/${robot.full}`;
+  }
+
+  _getBestUrl(robot) {
+    return this.shortUrlCache.get(robot.id) || this._getPublicFullUrl(robot);
+  }
+
+  async _ensureShortUrl(robot) {
+    const fullUrl = this._getPublicFullUrl(robot);
+    if (this.shortUrlCache.has(robot.id)) {
+      return this.shortUrlCache.get(robot.id);
+    }
+    if (this.shortUrlInFlight.has(robot.id)) {
+      return this.shortUrlInFlight.get(robot.id);
+    }
+
+    const promise = fetch(
+      `https://is.gd/create.php?format=json&url=${encodeURIComponent(fullUrl)}`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const shortUrl = data && typeof data.shorturl === 'string' ? data.shorturl : null;
+        if (shortUrl && shortUrl.startsWith('http')) {
+          this.shortUrlCache.set(robot.id, shortUrl);
+          this._saveShortUrlCache();
+          return shortUrl;
+        }
+        return fullUrl;
+      })
+      .catch(() => fullUrl)
+      .finally(() => {
+        this.shortUrlInFlight.delete(robot.id);
+      });
+
+    this.shortUrlInFlight.set(robot.id, promise);
+    return promise;
+  }
+
+  _syncShortUrlForRobot(robot) {
+    const cached = this.shortUrlCache.get(robot.id);
+    if (cached) {
+      this.currentShortUrl = cached;
+      if (this.inspShortUrl) this.inspShortUrl.textContent = cached;
+      return;
+    }
+
+    const fallbackUrl = this._getPublicFullUrl(robot);
+    this.currentShortUrl = fallbackUrl;
+    if (this.inspShortUrl) this.inspShortUrl.textContent = '短縮URLを生成中...';
+
+    this._ensureShortUrl(robot).then((resolvedUrl) => {
+      if (this.currentRobot?.id !== robot.id) return;
+      this.currentShortUrl = resolvedUrl;
+      if (this.inspShortUrl) this.inspShortUrl.textContent = resolvedUrl;
+      this._updatePrompt();
+    });
+  }
+
+  _copyText(text, btnEl, copiedLabel) {
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).catch(() => this._fallbackCopy(text));
+      copied = true;
+    } else {
+      this._fallbackCopy(text);
+      copied = true;
+    }
+    if (!copied) return;
+
+    this.sound.playCopy();
+    if (!btnEl) return;
+
+    if (!btnEl.dataset.origHtml) {
+      btnEl.dataset.origHtml = btnEl.innerHTML;
+    }
+    btnEl.textContent = copiedLabel;
+    btnEl.classList.add('is-copied');
+    clearTimeout(btnEl._copyTimer);
+    btnEl._copyTimer = setTimeout(() => {
+      if (btnEl.dataset.origHtml) btnEl.innerHTML = btnEl.dataset.origHtml;
+      btnEl.classList.remove('is-copied');
+    }, 1500);
+  }
+
+  _fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch {
+      // ignore
+    }
+    ta.remove();
   }
 
   _buildSwatches(robot) {
@@ -518,18 +658,16 @@ export class GalleryUI {
     if (!this.currentRobot || !this.inspPrompt || !this.selectedColor) return;
     const { name, hex } = this.selectedColor;
     const id = this.currentRobot.id;
+    const url = this._getBestUrl(this.currentRobot);
 
     if (this.inspColorName) {
       this.inspColorName.textContent = `${name} · ${hex}`;
     }
 
     this.inspPrompt.value =
-      `添付のミニロボット画像（JUMPING SINGULARITY #${id}）をベースに、` +
-      `Museの丸アイコンに映えるアバター画像へアレンジしてください。\n` +
-      `・メインカラー／アクセント色：${name}（${hex}）を基調に変更\n` +
-      `・背景：明るくクリーンな純白〜プラチナホワイトのスタジオ背景\n` +
-      `・構図：ロボットの顔と表情が中央に大きく映る1:1正方形（円形トリミング対応）\n` +
-      `・質感：精密なマットアルミ＆セラミック、やわらかな自然光、高精細3Dレンダー`;
+      `${url} このリンクのミニロボット（#${id}）をベースに、Museの丸アイコン用アバターにして！\n` +
+      `・色アレンジ：${name}（${hex}）を基調に変更\n` +
+      `・背景：明るくクリーンな白背景、顔と表情が大きく映る構図`;
   }
 
   setPreviewMode(mode) {

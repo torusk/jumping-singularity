@@ -236,17 +236,27 @@
     </div>
 
     <div class="insp-section">
-      <div class="insp-section-head">
-        <span class="insp-label">MUSE COPY-PASTE PROMPT</span>
-        <button id="insp-copy" type="button" class="copy-btn">COPY PROMPT</button>
+      <button id="insp-copy-muse" type="button" class="muse-cta">
+        <span>Muse用 変身メッセージをコピー</span>
+        <span aria-hidden="true">↗</span>
+      </button>
+      <div class="insp-url-bar">
+        <span class="insp-url-label">LINK</span>
+        <span id="insp-short-url" class="insp-short-url">短縮URLを生成中...</span>
       </div>
-      <textarea id="insp-prompt" class="insp-prompt" rows="4" readonly aria-label="Muse用コピペプロンプト"></textarea>
+      <div class="insp-sub-actions">
+        <button id="insp-copy-url" type="button" class="sub-action-btn">短縮URLをコピー</button>
+        <a id="insp-download" class="sub-action-btn sub-download" href="#" download="jumping-singularity-001.jpg">JPG保存 (1024px) ↓</a>
+      </div>
     </div>
 
-    <a id="insp-download" class="download-cta" href="#" download="jumping-singularity-001.jpg">
-      <span>高画質JPGをダウンロード (1024px)</span>
-      <span aria-hidden="true">↓</span>
-    </a>
+    <div class="insp-section">
+      <div class="insp-section-head">
+        <span class="insp-label">REMIX PROMPT (WITH LINK)</span>
+        <button id="insp-copy" type="button" class="copy-btn">アレンジ指示をコピー</button>
+      </div>
+      <textarea id="insp-prompt" class="insp-prompt" rows="4" readonly aria-label="Muse用色変えアレンジプロンプト"></textarea>
+    </div>
 
     <div class="insp-terms">
       <span class="term-ok">色変え・改変・アレンジOK</span>
