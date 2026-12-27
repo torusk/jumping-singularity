@@ -2,11 +2,11 @@
  * JUMPING SINGULARITY — Application Entrypoint (v1.3 + TOWER DUEL)
  */
 
-import { SoundEngine } from './audio.js?v=1.3';
-import { MechanicalDial, MODES } from './dial.js?v=1.3';
-import { DuelManager } from './duel.js?v=1.3';
-import { GalleryScene } from './scene.js?v=1.3';
-import { GalleryUI } from './ui.js?v=1.3';
+import { SoundEngine } from './audio.js?v=1.4';
+import { MechanicalDial, MODES } from './dial.js?v=1.4';
+import { DuelManager } from './duel.js?v=1.4';
+import { GalleryScene } from './scene.js?v=1.4';
+import { GalleryUI } from './ui.js?v=1.4';
 
 function syncUrlUnit(robotId) {
   try {
@@ -47,6 +47,7 @@ async function bootstrap() {
   let duelActive = false;
   let duelBusy = false;
   let duelAdvanceTimer = null;
+  let lastDuelWinnerIdx = -1;
 
   const drawNextDuelRound = ({ forceFresh = false } = {}) => {
     if (!scene || !ui) return;
@@ -105,6 +106,7 @@ async function bootstrap() {
       return;
     }
 
+    lastDuelWinnerIdx = res.winnerIdx;
     sound.playDuelWin();
     scene.resolveDuel(side);
     scene.rebuildHelixLayout();
@@ -207,6 +209,18 @@ async function bootstrap() {
         const idx = duel.currentPair[side];
         if (idx >= 0) inspectUnitFromDuel(idx);
       },
+      onDuelFavSide: (side) => {
+        const idx = duel.currentPair[side];
+        if (idx >= 0) {
+          sound.unlock();
+          ui.toggleFavorite(metadata.robots[idx].id);
+        }
+      },
+      onDuelInspectLastWinner: () => {
+        if (lastDuelWinnerIdx >= 0) {
+          inspectUnitFromDuel(lastDuelWinnerIdx);
+        }
+      },
       onDuelResults: () => {
         sound.playDuelFinish();
         const top = duel.getSessionTop(3);
@@ -261,6 +275,16 @@ async function bootstrap() {
     },
     onDuelPick: (side) => {
       pickDuelWinner(side);
+    },
+    onDuelHoldProgress: (state) => {
+      ui.updateDuelHoldRing(state);
+    },
+    onDuelHoldSelect: (side) => {
+      const idx = duel.currentPair[side];
+      if (idx >= 0) {
+        sound.playLockOn();
+        inspectUnitFromDuel(idx);
+      }
     },
     onTelemetry: (telemetry) => {
       ui.updateTelemetry(telemetry);

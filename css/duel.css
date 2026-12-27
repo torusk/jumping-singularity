@@ -41,6 +41,10 @@ body.is-duel .bg-typography {
   opacity: 0.36;
 }
 
+body.is-duel .toast {
+  bottom: 146px;
+}
+
 .duel-hud {
   position: fixed;
   inset: 0;
@@ -204,7 +208,54 @@ body.is-duel .bg-typography {
   color: var(--accent);
 }
 
-/* 勝者フラッシュバナー */
+/* 長押しロックオン チャージリング */
+.duel-hold-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 88px;
+  height: 88px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 32;
+}
+.duel-hold-ring.is-visible {
+  opacity: 1;
+}
+.duel-hold-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.hold-ring-track {
+  fill: rgba(255, 255, 255, 0.72);
+  stroke: rgba(17, 19, 24, 0.16);
+  stroke-width: 5;
+}
+.hold-ring-arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-dasharray: 232.48;
+  stroke-dashoffset: 232.48;
+  filter: drop-shadow(0 0 6px rgba(255, 82, 27, 0.5));
+}
+.hold-ring-label {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+
+/* 勝者フラッシュバナー（クリックで救済オープン） */
 .duel-winner-banner {
   position: fixed;
   top: 78px;
@@ -213,7 +264,8 @@ body.is-duel .bg-typography {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 18px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
   background: var(--ink);
   color: #ffffff;
@@ -223,22 +275,35 @@ body.is-duel .bg-typography {
   box-shadow: 0 14px 36px rgba(17, 19, 24, 0.24);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
 }
 .duel-winner-banner.is-visible {
   opacity: 1;
+  pointer-events: auto;
   transform: translate(-50%, 0);
+}
+.duel-winner-banner:hover {
+  background: #1f232d;
 }
 .winner-kicker {
   color: var(--accent);
   font-weight: 700;
+}
+.winner-open {
+  font-size: 9.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
 /* 下部左右選択カード */
 .duel-choices {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: 34px;
   transform: translateX(-50%);
   width: min(820px, calc(100vw - 32px));
   display: grid;
@@ -247,18 +312,36 @@ body.is-duel .bg-typography {
   pointer-events: none;
 }
 
+.duel-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+  background: rgba(255, 255, 255, 0.72);
+  padding: 2px 10px;
+  border-radius: 999px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .duel-choice-card {
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 9px;
+  padding: 11px 13px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.96);
   box-shadow: var(--shadow-soft);
+  user-select: none;
+  -webkit-touch-callout: none;
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .duel-choice-card.is-hovered {
@@ -301,22 +384,58 @@ body.is-duel .bg-typography {
   letter-spacing: 0.06em;
 }
 
-.duel-mini-link {
+.duel-fav-btn {
   margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   border: 1px solid var(--line-strong);
   background: #ffffff;
-  color: var(--ink-soft);
-  border-radius: 999px;
-  padding: 4px 9px;
-  font-size: 10px;
-  font-weight: 600;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
-.duel-mini-link:hover {
+.duel-fav-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+.duel-fav-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 82, 27, 0.3);
+}
+
+.duel-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr;
+  gap: 7px;
+}
+
+.duel-decide-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 82, 27, 0.45);
+  background: #fff8f5;
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.duel-decide-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
 }
 
 .duel-pick-btn {
@@ -325,15 +444,15 @@ body.is-duel .bg-typography {
   justify-content: space-between;
   width: 100%;
   height: 36px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: none;
   border-radius: 999px;
   background: var(--ink);
   color: #ffffff;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.16s ease, transform 0.14s ease;
 }
@@ -448,20 +567,31 @@ body.is-duel .bg-typography {
   }
   .duel-choices {
     gap: 8px;
-    bottom: 14px;
+    bottom: 26px;
   }
   .duel-choice-card {
-    padding: 9px 10px;
+    padding: 8px 9px;
     gap: 7px;
   }
   .duel-choice-titles strong {
-    font-size: 13px;
+    font-size: 12.5px;
   }
-  .duel-mini-link {
-    display: none;
+  .duel-card-actions {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .duel-pick-btn,
+  .duel-decide-btn {
+    height: 31px;
+    font-size: 10px;
+    justify-content: center;
   }
   .duel-pick-btn kbd {
     display: none;
+  }
+  .duel-hint {
+    font-size: 8px;
+    bottom: 6px;
   }
   .duel-podium {
     grid-template-columns: 1fr;

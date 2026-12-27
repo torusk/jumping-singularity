@@ -142,6 +142,8 @@ export class GalleryUI {
     this.duelExit = document.getElementById('duel-exit');
     this.duelWinnerBanner = document.getElementById('duel-winner-banner');
     this.duelWinnerText = document.getElementById('duel-winner-text');
+    this.duelHoldRing = document.getElementById('duel-hold-ring');
+    this.duelHoldArc = document.getElementById('duel-hold-arc');
     this.duelCardLeft = document.getElementById('duel-card-left');
     this.duelCardRight = document.getElementById('duel-card-right');
     this.duelSwatchLeft = document.getElementById('duel-swatch-left');
@@ -150,6 +152,8 @@ export class GalleryUI {
     this.duelIdRight = document.getElementById('duel-id-right');
     this.duelFloorLeft = document.getElementById('duel-floor-left');
     this.duelFloorRight = document.getElementById('duel-floor-right');
+    this.duelFavLeft = document.getElementById('duel-fav-left');
+    this.duelFavRight = document.getElementById('duel-fav-right');
     this.duelPickLeft = document.getElementById('duel-pick-left');
     this.duelPickRight = document.getElementById('duel-pick-right');
     this.duelInspectLeft = document.getElementById('duel-inspect-left');
@@ -211,6 +215,7 @@ export class GalleryUI {
     this._saveFavorites();
     this._syncFavCounts();
     this._syncInspectorFav();
+    this._syncDuelFavButtons();
     this.callbacks.onFavoritesChange?.(this.getFavorites());
     if (this.favOnly) {
       this.callbacks.onFilterChange?.(this.getFilterPredicate());
@@ -340,6 +345,17 @@ export class GalleryUI {
     });
     this.duelPickLeft?.addEventListener('click', () => this.callbacks.onDuelPick?.(0));
     this.duelPickRight?.addEventListener('click', () => this.callbacks.onDuelPick?.(1));
+    this.duelFavLeft?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onDuelFavSide?.(0);
+    });
+    this.duelFavRight?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onDuelFavSide?.(1);
+    });
+    this.duelWinnerBanner?.addEventListener('click', () => {
+      this.callbacks.onDuelInspectLastWinner?.();
+    });
     this.duelInspectLeft?.addEventListener('click', (ev) => {
       ev.stopPropagation();
       this.callbacks.onDuelInspectSide?.(0);
@@ -1056,8 +1072,37 @@ export class GalleryUI {
     this.body.classList.toggle('is-duel', active);
     this.duelHud?.classList.toggle('is-active', active);
     if (!active) {
+      clearTimeout(this._winnerBannerTimer);
       this.duelWinnerBanner?.classList.remove('is-visible');
+      this.updateDuelHoldRing(null);
       this.setDuelHover(-1);
+    }
+  }
+
+  updateDuelHoldRing(state) {
+    if (!this.duelHoldRing || !this.duelHoldArc) return;
+    if (!state || state.progress < 0.14) {
+      this.duelHoldRing.classList.remove('is-visible');
+      return;
+    }
+    const circ = 232.48;
+    const norm = Math.min(1, (state.progress - 0.14) / 0.86);
+    this.duelHoldRing.style.left = `${state.x}px`;
+    this.duelHoldRing.style.top = `${state.y}px`;
+    this.duelHoldArc.style.strokeDashoffset = `${circ * (1 - norm)}`;
+    this.duelHoldRing.classList.add('is-visible');
+  }
+
+  _syncDuelFavButtons() {
+    if (this.duelLeftRobot && this.duelFavLeft) {
+      const on = this.favorites.has(this.duelLeftRobot.id);
+      this.duelFavLeft.classList.toggle('is-active', on);
+      this.duelFavLeft.setAttribute('aria-pressed', String(on));
+    }
+    if (this.duelRightRobot && this.duelFavRight) {
+      const on = this.favorites.has(this.duelRightRobot.id);
+      this.duelFavRight.classList.toggle('is-active', on);
+      this.duelFavRight.setAttribute('aria-pressed', String(on));
     }
   }
 
@@ -1067,6 +1112,8 @@ export class GalleryUI {
   }
 
   updateDuelPair({ leftRobot, rightRobot, round, streak, mode }) {
+    this.duelLeftRobot = leftRobot;
+    this.duelRightRobot = rightRobot;
     this.setDuelModeUI(mode);
     if (this.duelRound) {
       this.duelRound.textContent = `ROUND ${String(round).padStart(2, '0')}`;
@@ -1095,7 +1142,7 @@ export class GalleryUI {
         this.duelSwatchRight.style.backgroundColor = rightRobot.color?.hex || '#cccccc';
       }
     }
-    this.duelWinnerBanner?.classList.remove('is-visible');
+    this._syncDuelFavButtons();
   }
 
   setDuelHover(side) {
@@ -1110,6 +1157,10 @@ export class GalleryUI {
     const streakStr = res.streak > 1 ? ` · ${res.streak}連勝!` : '';
     this.duelWinnerText.textContent = `UNIT #${res.winner.id} → F-${res.winnerNewFloor}${deltaStr}${streakStr}`;
     this.duelWinnerBanner.classList.add('is-visible');
+    clearTimeout(this._winnerBannerTimer);
+    this._winnerBannerTimer = setTimeout(() => {
+      this.duelWinnerBanner?.classList.remove('is-visible');
+    }, 2600);
   }
 
   openDuelResults(topList, totalRounds) {

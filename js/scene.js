@@ -135,7 +135,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 `;
 
 export class GalleryScene {
-  constructor({ canvas, metadata, onSelect, onHover, onTelemetry, onProgress, onDuelPick, onDuelHover }) {
+  constructor({ canvas, metadata, onSelect, onHover, onTelemetry, onProgress, onDuelPick, onDuelHover, onDuelHoldProgress, onDuelHoldSelect }) {
     this.canvas = canvas;
     this.metadata = metadata;
     this.robots = metadata.robots;
@@ -147,6 +147,18 @@ export class GalleryScene {
     this.onProgress = onProgress;
     this.onDuelPick = onDuelPick;
     this.onDuelHover = onDuelHover;
+    this.onDuelHoldProgress = onDuelHoldProgress;
+    this.onDuelHoldSelect = onDuelHoldSelect;
+
+    this.duelHold = {
+      active: false,
+      side: -1,
+      startAt: 0,
+      triggered: false,
+      startX: 0,
+      startY: 0,
+    };
+    this._ignoreNextPointerUp = false;
 
     this.mode = 'helix';
     this.last3DMode = 'helix';
@@ -745,6 +757,9 @@ export class GalleryScene {
     this.duelState.pair = [-1, -1];
     this.duelState.hoveredSide = -1;
     this.duelState.winnerSide = -1;
+    this.duelHold.active = false;
+    this.duelHold.triggered = false;
+    this.onDuelHoldProgress?.(null);
     this.duelHeroes.forEach((h) => {
       h.visible = false;
       h.userData.robotIndex = -1;
@@ -904,6 +919,18 @@ export class GalleryScene {
         this.dragLastX = ev.clientX;
         this.dragLastY = ev.clientY;
         this._updatePointerNDC(ev);
+
+        if (this.duelState.active && this.duelState.phase !== 'resolve') {
+          const side = this._pickDuelSide();
+          if (side >= 0) {
+            this.duelHold.active = true;
+            this.duelHold.side = side;
+            this.duelHold.startAt = performance.now();
+            this.duelHold.triggered = false;
+            this.duelHold.startX = ev.clientX;
+            this.duelHold.startY = ev.clientY;
+          }
+        }
       })
     );
 
@@ -911,6 +938,11 @@ export class GalleryScene {
       'pointermove',
       (this._onPointerMove = (ev) => {
         this._updatePointerNDC(ev);
+
+        if (this.duelHold.active && Math.hypot(ev.clientX - this.duelHold.startX, ev.clientY - this.duelHold.startY) > 14) {
+          this.duelHold.active = false;
+          this.onDuelHoldProgress?.(null);
+        }
 
         if (this.isPointerDown && this.mode !== 'index') {
           const dx = ev.clientX - this.dragLastX;
@@ -941,7 +973,13 @@ export class GalleryScene {
       'pointerup',
       (this._onPointerUp = (ev) => {
         const wasClick = this.isPointerDown && !this.pointerMoved;
+        const wasHoldTriggered = this.duelHold.triggered || this._ignoreNextPointerUp;
+        this._ignoreNextPointerUp = false;
+        this.duelHold.active = false;
+        this.duelHold.triggered = false;
+        this.onDuelHoldProgress?.(null);
         this.isPointerDown = false;
+        if (wasHoldTriggered) return;
         if (!wasClick || this.mode === 'index') return;
         // キャンバス直接クリックのみ処理
         if (ev.target !== this.canvas) return;
@@ -961,6 +999,16 @@ export class GalleryScene {
         } else if (this.selectedIndex >= 0) {
           this.clearSelection();
         }
+      })
+    );
+
+    window.addEventListener(
+      'pointercancel',
+      (this._onPointerCancel = () => {
+        this.isPointerDown = false;
+        this.duelHold.active = false;
+        this.duelHold.triggered = false;
+        this.onDuelHoldProgress?.(null);
       })
     );
 
@@ -1418,21 +1466,54 @@ export class GalleryScene {
         [0, 1].forEach((side) => {
           const hero = this.duelHeroes[side];
           const isHov = ds.hoveredSide === side;
+          const holdBoost =
+            this.duelHold.active && this.duelHold.side === side
+              ? clamp((performance.now() - this.duelHold.startAt) / 420, 0, 1)
+              : 0;
           ds.hoverAmt[side] += ((isHov ? 1 : 0) - ds.hoverAmt[side]) * Math.min(1, dt * 11);
           const slot = this._getDuelSlotTransform(side, false);
           const bobY = Math.sin(this.elapsed * 2.1 + side * Math.PI) * 0.07;
           const forwardPop = this._tmpVec.copy(this.currentCamLook).sub(this.camera.position).normalize();
-          const targetP = slot.pos.clone().addScaledVector(forwardPop, -ds.hoverAmt[side] * 0.45);
+          const targetP = slot.pos
+            .clone()
+            .addScaledVector(forwardPop, -(ds.hoverAmt[side] * 0.45 + holdBoost * 0.35));
           targetP.y += bobY;
 
           const baseScale = slot.isNarrow ? 1.15 : 1.56;
           hero.position.lerp(targetP, Math.min(1, dt * 9));
           hero.quaternion.slerp(slot.quat, Math.min(1, dt * 9));
           hero.scale.setScalar(
-            THREE.MathUtils.lerp(hero.scale.x, baseScale * (1 + ds.hoverAmt[side] * 0.075), Math.min(1, dt * 10))
+            THREE.MathUtils.lerp(
+              hero.scale.x,
+              baseScale * (1 + ds.hoverAmt[side] * 0.075 + holdBoost * 0.08),
+              Math.min(1, dt * 10)
+            )
           );
-          hero.userData.edgeMat.color.setHex(isHov ? 0xff521b : 0xcbd2dd);
+          hero.userData.edgeMat.color.setHex(isHov || holdBoost > 0.05 ? 0xff521b : 0xcbd2dd);
         });
+
+        // 長押しチャージ進捗通知 & ロックオン完了判定
+        if (this.duelHold.active && !this.duelHold.triggered) {
+          const p = clamp((performance.now() - this.duelHold.startAt) / 420, 0, 1);
+          if (p >= 1) {
+            const side = this.duelHold.side;
+            this.duelHold.triggered = true;
+            this.duelHold.active = false;
+            this._ignoreNextPointerUp = true;
+            this.onDuelHoldProgress?.(null);
+            this.onDuelHoldSelect?.(side);
+          } else {
+            const box = this._projectHeroBox(this.duelHeroes[this.duelHold.side]);
+            if (box) {
+              this.onDuelHoldProgress?.({
+                side: this.duelHold.side,
+                progress: p,
+                x: box.x + box.width * 0.5,
+                y: box.y + box.height * 0.5,
+              });
+            }
+          }
+        }
       } else if (ds.phase === 'resolve') {
         const t = clamp(age / 0.46, 0, 1);
         const e = easeOutCubic(t);
@@ -1582,6 +1663,7 @@ export class GalleryScene {
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('pointermove', this._onPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
+    window.removeEventListener('pointercancel', this._onPointerCancel);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     this.canvas.removeEventListener('wheel', this._onWheel);
     this.renderer?.dispose();
