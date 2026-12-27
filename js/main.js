@@ -2,11 +2,11 @@
  * JUMPING SINGULARITY — Application Entrypoint (v1.3 + TOWER DUEL)
  */
 
-import { SoundEngine } from './audio.js?v=1.4';
-import { MechanicalDial, MODES } from './dial.js?v=1.4';
-import { DuelManager } from './duel.js?v=1.4';
-import { GalleryScene } from './scene.js?v=1.4';
-import { GalleryUI } from './ui.js?v=1.4';
+import { SoundEngine } from './audio.js?v=1.5';
+import { MechanicalDial, MODES } from './dial.js?v=1.5';
+import { DuelManager } from './duel.js?v=1.5';
+import { GalleryScene } from './scene.js?v=1.5';
+import { GalleryUI } from './ui.js?v=1.5';
 
 function syncUrlUnit(robotId) {
   try {
@@ -107,6 +107,7 @@ async function bootstrap() {
     }
 
     lastDuelWinnerIdx = res.winnerIdx;
+    ui.addFavorite(res.winner.id, { silent: true });
     sound.playDuelWin();
     scene.resolveDuel(side);
     scene.rebuildHelixLayout();

@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=1.4" />
-  <link rel="stylesheet" href="css/duel.css?v=1.4" />
+  <link rel="stylesheet" href="css/style.css?v=1.5" />
+  <link rel="stylesheet" href="css/duel.css?v=1.5" />
 </head>
 <body data-mode="helix">
   <!-- WebGL 3D Stage -->
@@ -331,8 +331,8 @@
       <span class="hold-ring-label">HOLD</span>
     </div>
 
-    <button id="duel-winner-banner" type="button" class="duel-winner-banner" title="直前の勝者の詳細を開いて Muse 変身">
-      <span class="winner-kicker">WINNER</span>
+    <button id="duel-winner-banner" type="button" class="duel-winner-banner" title="直前の推しロボットの詳細を開いて Muse 変身">
+      <span class="winner-kicker">推し ★</span>
       <span id="duel-winner-text" class="winner-text">UNIT #001 → F-333 (+2)</span>
       <span class="winner-open">開く ↗</span>
     </button>
@@ -349,7 +349,7 @@
         </div>
         <div class="duel-card-actions">
           <button id="duel-pick-left" type="button" class="duel-pick-btn">
-            <span>← 勝ち</span>
+            <span>← 推す</span>
             <kbd>←</kbd>
           </button>
           <button id="duel-inspect-left" type="button" class="duel-decide-btn" title="DUELを止めてこのロボットを選ぶ">この子に決定 ↗</button>
@@ -367,7 +367,7 @@
         </div>
         <div class="duel-card-actions">
           <button id="duel-pick-right" type="button" class="duel-pick-btn">
-            <span>勝ち →</span>
+            <span>推す →</span>
             <kbd>→</kbd>
           </button>
           <button id="duel-inspect-right" type="button" class="duel-decide-btn" title="DUELを止めてこのロボットを選ぶ">この子に決定 ↗</button>
@@ -375,7 +375,7 @@
       </div>
     </div>
 
-    <div class="duel-hint" aria-hidden="true">TAP: 勝敗決定 // HOLD 0.4s: この子に決定</div>
+    <div class="duel-hint" aria-hidden="true">TAP: 推す（自動FAV登録） // HOLD 0.4s: この子に決定</div>
   </section>
 
   <!-- DUEL 結果サマリーモーダル -->
@@ -458,6 +458,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=1.4"></script>
+  <script type="module" src="js/main.js?v=1.5"></script>
 </body>
 </html>

@@ -199,6 +199,24 @@ export class GalleryUI {
     return new Set(this.favorites);
   }
 
+  addFavorite(robotId, { silent = true } = {}) {
+    if (!robotId || this.favorites.has(robotId)) return false;
+    this.favorites.add(robotId);
+    this._saveFavorites();
+    this._syncFavCounts();
+    this._syncInspectorFav();
+    this._syncDuelFavButtons();
+    this.callbacks.onFavoritesChange?.(this.getFavorites());
+    if (this.favOnly) {
+      this.callbacks.onFilterChange?.(this.getFilterPredicate());
+    }
+    this.renderIndex();
+    if (!silent) {
+      this.showToast(`#${robotId} を FAV ★ に保存しました`);
+    }
+    return true;
+  }
+
   toggleFavorite(robotId) {
     if (!robotId) return;
     let added = false;
@@ -1155,7 +1173,7 @@ export class GalleryUI {
     const delta = res.winnerDeltaFloor;
     const deltaStr = delta > 0 ? ` (+${delta}F)` : delta === 0 ? ' (STAY)' : ` (${delta}F)`;
     const streakStr = res.streak > 1 ? ` · ${res.streak}連勝!` : '';
-    this.duelWinnerText.textContent = `UNIT #${res.winner.id} → F-${res.winnerNewFloor}${deltaStr}${streakStr}`;
+    this.duelWinnerText.textContent = `UNIT #${res.winner.id} → F-${res.winnerNewFloor}${deltaStr}${streakStr} · FAV登録済み`;
     this.duelWinnerBanner.classList.add('is-visible');
     clearTimeout(this._winnerBannerTimer);
     this._winnerBannerTimer = setTimeout(() => {

@@ -3,25 +3,34 @@
    ========================================================================== */
 
 .btn-duel {
-  border-color: rgba(255, 82, 27, 0.42);
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--ink);
-  font-weight: 600;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid #ff450c;
+  background: linear-gradient(135deg, #ff5e28 0%, #ff450c 100%);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  box-shadow: 0 10px 26px rgba(255, 82, 27, 0.34), 0 2px 6px rgba(255, 82, 27, 0.18);
 }
 .btn-duel:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: linear-gradient(135deg, #ff6935 0%, #f03d06 100%);
+  border-color: #f03d06;
+  color: #ffffff;
+  transform: translateY(-1.5px);
+  box-shadow: 0 14px 32px rgba(255, 82, 27, 0.4), 0 3px 8px rgba(255, 82, 27, 0.22);
 }
 .duel-pip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 5px;
-  border-radius: 5px;
-  background: var(--accent);
-  color: #ffffff;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--accent);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1;
@@ -550,6 +559,11 @@ body.is-duel .toast {
 }
 
 @media (max-width: 720px) {
+  .btn-duel {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 11px;
+  }
   .duel-topbar {
     top: 12px;
     padding: 5px 8px;
