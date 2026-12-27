@@ -1,0 +1,77 @@
+name: Sync Ranking Tower
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+
+permissions:
+  contents: write
+  issues: read
+
+jobs:
+  sync-ranking:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Aggregate thumbs-up reactions from vote/challenge issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          raw = subprocess.check_output([
+              "gh", "api",
+              f"repos/{repo}/issues?state=all&per_page=100",
+              "--paginate",
+          ], text=True)
+          issues = json.loads(raw)
+          votes = {}
+          for iss in issues:
+              if "pull_request" in iss:
+                  continue
+              labels = {l["name"] for l in iss.get("labels", [])}
+              if not (labels & {"vote", "challenge"}):
+                  continue
+              text = (iss.get("title") or "") + "\n" + (iss.get("body") or "")
+              m = re.search(r"#?(\d{1,3})", text)
+              if not m:
+                  continue
+              num = int(m.group(1))
+              if not (1 <= num <= 333):
+                  continue
+              uid = f"{num:03d}"
+              plus = int(iss.get("reactions", {}).get("+1", 0))
+              votes[uid] = votes.get(uid, 0) + plus
+
+          Path("/tmp/votes.json").write_text(json.dumps(votes))
+          print("Aggregated votes:", votes)
+          PY
+
+      - name: Recalculate tower floors & ranks
+        run: python3 scripts/recalc_ranking.py --votes-json /tmp/votes.json
+
+      - name: Commit & push if changed
+        run: |
+          if git diff --quiet data/robots.json; then
+            echo "No ranking changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/robots.json
+          git commit -m "chore(tower): sync RANKING TOWER votes"
+          git push origin main

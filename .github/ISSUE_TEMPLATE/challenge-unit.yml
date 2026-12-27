@@ -1,0 +1,39 @@
+name: "ロボット画像で挑戦 / 差し替え"
+description: "指定した番号のロボット枠（001〜333）に新しい画像で挑戦します。"
+title: "Challenge UNIT #"
+labels: ["challenge"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### RANKING TOWER 挑戦フォーム
+        - **対応形式**: PNG / JPG / WebP（正方形推奨、長方形は自動で中央正方形にトリミング）
+        - **推奨サイズ**: 200×200px 以上（1024×1024px 推奨 / 15MB以下）
+        - オーナーが確認して `approved` ラベルを付けると、自動で 3Dタワー・Muse用URL・`robots.json` に反映されます！
+        - 非対応形式や小さすぎる場合は、ボットが優しく「ごめんね」とコメントでお知らせします。
+
+  - type: input
+    id: unit
+    attributes:
+      label: 挑戦・差し替えしたいロボット番号
+      description: 001〜333 の番号を入力してください（例：`022`）
+      placeholder: "022"
+    validations:
+      required: true
+
+  - type: textarea
+    id: image
+    attributes:
+      label: 新しいロボット画像
+      description: 下の入力欄に画像をドラッグ＆ドロップで添付してください（1枚）
+      placeholder: "ここに画像をドロップ！"
+    validations:
+      required: true
+
+  - type: input
+    id: note
+    attributes:
+      label: 一言アピール・変更メモ（任意）
+      placeholder: "青系のネオンっぽくアレンジしてみました！"
+    validations:
+      required: false

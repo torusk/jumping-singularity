@@ -67,7 +67,7 @@
         </svg>
         <div class="brand-titles">
           <h1 class="brand-title">JUMPING SINGULARITY</h1>
-          <div class="brand-sub">333 AIRBORNE UNITS // MUSE READY</div>
+          <div class="brand-sub">333 FLOOR RANKING TOWER // MUSE READY</div>
         </div>
       </div>
       <div id="coord-telemetry" class="coord-telemetry">X: 0.0 / Y: 0.0 / Z: 22.0</div>
@@ -99,7 +99,7 @@
   <aside id="altitude-ruler" aria-label="高度ルーラー（クリック・ドラッグで移動）">
     <div id="ruler-ticks" class="ruler-ticks"></div>
     <div id="ruler-marker" class="ruler-marker">
-      <span id="ruler-value" class="ruler-value">U-140</span>
+      <span id="ruler-value" class="ruler-value">F-260</span>
       <span class="ruler-pin"></span>
     </div>
   </aside>
@@ -181,6 +181,7 @@
         <div class="index-toolbar-right">
           <input id="index-search" type="search" class="index-search" placeholder="ID / COLOR..." aria-label="IDまたは色で検索" />
           <select id="index-sort" class="index-sort" aria-label="並び替え">
+            <option value="rank">SORT: RANKING TOWER</option>
             <option value="id">SORT: ID</option>
             <option value="recommend">SORT: RECOMMEND</option>
             <option value="spectrum">SORT: SPECTRUM</option>
@@ -201,9 +202,10 @@
       <div class="insp-title-block">
         <div class="insp-title-row">
           <h2 id="insp-id" class="insp-id">UNIT #001</h2>
+          <span id="insp-rank-badge" class="insp-rank-badge" hidden>TOP 10</span>
           <span id="insp-fav-badge" class="insp-fav-badge" hidden>FAV ★</span>
         </div>
-        <div id="insp-meta" class="insp-meta">SRC #001 // ORANGE // #B07F47</div>
+        <div id="insp-meta" class="insp-meta">FLOOR 333 // RANK #1 // ORANGE</div>
       </div>
 
       <div class="insp-nav">
@@ -283,6 +285,11 @@
       <span class="term-ok">クレジット不要</span>
       <span class="term-ng">再配布・販売のみNG</span>
     </div>
+
+    <a id="insp-challenge-link" class="challenge-link" href="https://github.com/torusk/jumping-singularity/issues/new?template=challenge-unit.yml" target="_blank" rel="noopener noreferrer">
+      <span>この枠に画像で挑戦する (GitHub)</span>
+      <span aria-hidden="true">↗</span>
+    </a>
   </aside>
 
   <!-- INFO モーダル -->
@@ -307,10 +314,10 @@
         </div>
 
         <div class="info-block">
-          <h3>収録データ &amp; 使い方</h3>
+          <h3>RANKING TOWER &amp; 画像差し替え</h3>
           <p class="info-text">
-            <strong>全333体</strong> のAIミニロボットを収録。気になるロボットを選んで「<strong>Muse用 変身メッセージをコピー</strong>」を押し、そのまま Muse へ貼るだけで変身できます。<br />
-            <code>★</code> ボタンでブラウザにお気に入りを保存でき、<code>?unit=022</code> のようなURLで特定のロボットを直接シェアすることもできます。
+            <code>HELIX</code> は <strong>1F〜333F のランキングタワー</strong> になっており、上にスクロールするほど上位ランカーへ近づきます。<br />
+            各ロボットの「<strong>この枠に画像で挑戦する (GitHub)</strong>」から Issue に画像を投稿し、オーナーが <code>approved</code> ラベルを付けると自動で 3Dタワー・Muse用URLに反映されます。
           </p>
         </div>
 

@@ -156,8 +156,8 @@ export class GalleryScene {
     // カメラ・操作状態
     this.clock = new THREE.Clock();
     this.elapsed = 0;
-    this.scrollProgress = 0.42; // 螺旋の初期高度（0..1）
-    this.scrollTarget = 0.42;
+    this.scrollProgress = 0.78; // 螺旋の初期高度（上層〜中層を見やすく表示）
+    this.scrollTarget = 0.78;
     this.scrollVelocity = 0;
     this.zoomNorm = 0.5; // 0(遠) .. 1(近)
 
@@ -335,8 +335,10 @@ export class GalleryScene {
     this.helixMaxY = totalH * 0.56;
 
     for (let i = 0; i < this.count; i++) {
-      const angle = i * stepAngle;
-      const y = this.helixMinY + i * stepY;
+      // floor (1..333) に基づいて1F=最下段、333F=最上階に配置
+      const floorIdx = (this.robots[i].floor ?? i + 1) - 1;
+      const angle = floorIdx * stepAngle;
+      const y = this.helixMinY + floorIdx * stepY;
       const x = Math.cos(angle) * helixRadius;
       const z = Math.sin(angle) * helixRadius;
       const pos = new THREE.Vector3(x, y, z);

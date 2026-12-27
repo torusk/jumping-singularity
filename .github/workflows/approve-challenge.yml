@@ -1,0 +1,139 @@
+name: Approve Challenge Unit
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  replace-unit:
+    if: >-
+      github.event.label.name == 'approved' &&
+      contains(github.event.issue.labels.*.name, 'challenge')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify maintainer permission
+        env:
+          ACTOR: ${{ github.actor }}
+        run: |
+          if [ "$ACTOR" != "torusk" ] && [ "$ACTOR" != "${{ github.repository_owner }}" ]; then
+            echo "Only repository owner can approve challenges."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --quiet pillow numpy
+
+      - name: Parse Issue and replace unit image
+        id: run_replace
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+
+          body = os.environ.get("ISSUE_BODY", "")
+          title = os.environ.get("ISSUE_TITLE", "")
+          author = os.environ.get("ISSUE_AUTHOR", "challenger")
+
+          # Extract unit number from issue form or title
+          unit_match = re.search(r"###\s*挑戦・差し替えしたいロボット番号\s*\n+([^\n]+)", body)
+          raw_unit = unit_match.group(1).strip() if unit_match else ""
+          if not raw_unit:
+              t_match = re.search(r"#?(\d{1,3})", title)
+              raw_unit = t_match.group(1) if t_match else ""
+
+          # Extract first image URL from Markdown or HTML img tag
+          img_match = re.search(r"!\[[^\]]*\]\((https://[^\s)]+)\)", body)
+          if not img_match:
+              img_match = re.search(r'<img[^>]+src="(https://[^"]+)"', body)
+          img_url = img_match.group(1).strip() if img_match else ""
+
+          res_path = Path("/tmp/replace_result.json")
+          if not raw_unit:
+              res_path.write_text(json.dumps({
+                  "ok": False,
+                  "reason": "ごめんね！ロボット番号（001〜333）が読み取れなかったよ。番号を記入してもう一度試してね！"
+              }, ensure_ascii=False))
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write("status=needs_fix\n")
+              sys.exit(0)
+
+          if not img_url:
+              res_path.write_text(json.dumps({
+                  "ok": False,
+                  "reason": "ごめんね！添付画像が見つからなかったよ。Issue に PNG / JPG / WebP 画像をドラッグ＆ドロップで貼ってね！"
+              }, ensure_ascii=False))
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write("status=needs_fix\n")
+              sys.exit(0)
+
+          proc = subprocess.run([
+              sys.executable,
+              "scripts/replace_unit.py",
+              "--unit", raw_unit,
+              "--input", img_url,
+              "--challenger", author,
+              "--result-json", str(res_path),
+          ])
+
+          if proc.returncode == 0:
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write("status=ok\n")
+          elif proc.returncode == 2:
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write("status=needs_fix\n")
+          else:
+              sys.exit(proc.returncode)
+          PY
+
+      - name: Commit & push updated unit
+        if: steps.run_replace.outputs.status == 'ok'
+        run: |
+          UNIT=$(python3 -c "import json; print(json.load(open('/tmp/replace_result.json'))['unit'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/ data/robots.json
+          git commit -m "chore(tower): replace UNIT #${UNIT} via approved issue #${{ github.event.issue.number }}"
+          git push origin main
+
+      - name: Comment result and close issue (success)
+        if: steps.run_replace.outputs.status == 'ok'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          MSG=$(python3 -c "import json; print(json.load(open('/tmp/replace_result.json'))['message'])")
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "$MSG"
+          gh issue close "$ISSUE_NUMBER" --repo "$REPO"
+
+      - name: Comment friendly error and request fix
+        if: steps.run_replace.outputs.status == 'needs_fix'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          MSG=$(python3 -c "import json; print(json.load(open('/tmp/replace_result.json'))['reason'])")
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "$MSG"
+          gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label approved --add-label needs-fix

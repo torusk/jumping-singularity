@@ -36,7 +36,7 @@ export class GalleryUI {
     this.favOnly = false;
     this.colorFilter = 'all';
     this.searchQuery = '';
-    this.sortBy = 'id';
+    this.sortBy = 'rank';
 
     this.favorites = this._loadFavorites();
     this.currentRobot = null;
@@ -89,9 +89,11 @@ export class GalleryUI {
     // 検査カード
     this.inspector = document.getElementById('inspector-card');
     this.inspId = document.getElementById('insp-id');
+    this.inspRankBadge = document.getElementById('insp-rank-badge');
     this.inspFavBadge = document.getElementById('insp-fav-badge');
     this.inspFavBtn = document.getElementById('insp-fav');
     this.inspMeta = document.getElementById('insp-meta');
+    this.inspChallengeLink = document.getElementById('insp-challenge-link');
     this.inspImgSquare = document.getElementById('insp-img-square');
     this.inspImgCircleLg = document.getElementById('insp-img-circle-lg');
     this.inspImgCircleMd = document.getElementById('insp-img-circle-md');
@@ -539,8 +541,8 @@ export class GalleryUI {
     if (this.rulerMarker && this.rulerValue) {
       const pct = Math.max(0, Math.min(100, data.altitude * 100));
       this.rulerMarker.style.bottom = `calc(${pct}% - 1px)`;
-      const meters = (data.altitude * this.metadata.total).toFixed(0).padStart(3, '0');
-      this.rulerValue.textContent = `U-${meters}`;
+      const floorNum = Math.max(1, Math.min(this.metadata.total, Math.round(data.altitude * (this.metadata.total - 1)) + 1));
+      this.rulerValue.textContent = `F-${String(floorNum).padStart(3, '0')}`;
     }
 
     // 光学ターゲットブラケット
@@ -550,6 +552,8 @@ export class GalleryUI {
       if (rect && idx >= 0) {
         const robot = this.robots[idx];
         const isFav = this.favorites.has(robot.id);
+        const floor = robot.floor ?? robot.index + 1;
+        const rank = robot.rank ?? this.metadata.total - floor + 1;
         const pad = data.selectedRect ? 10 : 6;
         this.bracket.style.opacity = '1';
         this.bracket.style.transform = `translate3d(${rect.x - pad}px, ${rect.y - pad}px, 0)`;
@@ -557,7 +561,7 @@ export class GalleryUI {
         this.bracket.style.height = `${rect.height + pad * 2}px`;
         this.bracket.classList.toggle('is-locked', Boolean(data.selectedRect));
         if (this.bracketLabel) {
-          this.bracketLabel.textContent = `UNIT #${robot.id}${isFav ? ' ★' : ''} · MUSE READY`;
+          this.bracketLabel.textContent = `UNIT #${robot.id}${isFav ? ' ★' : ''} · F-${floor} (RANK #${rank})`;
         }
       } else {
         this.bracket.style.opacity = '0';
@@ -588,9 +592,32 @@ export class GalleryUI {
 
     if (this.inspId) this.inspId.textContent = `UNIT #${robot.id}`;
     this._syncInspectorFav();
+    const floor = robot.floor ?? robot.index + 1;
+    const rank = robot.rank ?? this.metadata.total - floor + 1;
+    if (this.inspRankBadge) {
+      if (rank === 1) {
+        this.inspRankBadge.hidden = false;
+        this.inspRankBadge.textContent = 'CHAMPION 333F';
+        this.inspRankBadge.classList.add('is-champion');
+      } else if (rank <= 10) {
+        this.inspRankBadge.hidden = false;
+        this.inspRankBadge.textContent = `TOP ${rank}`;
+        this.inspRankBadge.classList.remove('is-champion');
+      } else {
+        this.inspRankBadge.hidden = true;
+      }
+    }
     if (this.inspMeta) {
       const fam = (robot.color?.family || 'neutral').toUpperCase();
-      this.inspMeta.textContent = `UNIT #${robot.id} // ${fam} // ${robot.color?.hex || ''}`;
+      this.inspMeta.textContent = `FLOOR ${floor} // RANK #${rank} // ${fam}`;
+    }
+    if (this.inspChallengeLink) {
+      const params = new URLSearchParams({
+        template: 'challenge-unit.yml',
+        title: `Challenge UNIT #${robot.id}`,
+        unit: robot.id,
+      });
+      this.inspChallengeLink.href = `https://github.com/torusk/jumping-singularity/issues/new?${params.toString()}`;
     }
 
     // チラつき防止：まずサムネイルを設定し、高画質JPGロード完了で差し替え
@@ -839,7 +866,9 @@ export class GalleryUI {
       });
     }
 
-    if (this.sortBy === 'recommend') {
+    if (this.sortBy === 'rank') {
+      list.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999) || a.index - b.index);
+    } else if (this.sortBy === 'recommend') {
       list.sort((a, b) => Number(Boolean(b.pickup)) - Number(Boolean(a.pickup)) || a.index - b.index);
     } else if (this.sortBy === 'spectrum') {
       list.sort((a, b) => (a.color?.hue ?? 0) - (b.color?.hue ?? 0));
@@ -885,6 +914,11 @@ export class GalleryUI {
       img.loading = 'lazy';
       img.decoding = 'async';
       imgWrap.appendChild(img);
+
+      const floorBadge = document.createElement('span');
+      floorBadge.className = 'index-floor-badge';
+      floorBadge.textContent = `F${robot.floor ?? robot.index + 1}`;
+      imgWrap.appendChild(floorBadge);
 
       if (this.favorites.has(robot.id)) {
         const badge = document.createElement('span');
