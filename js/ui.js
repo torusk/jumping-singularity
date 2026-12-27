@@ -1,10 +1,11 @@
 /**
- * JUMPING SINGULARITY — UI Controller
- * 検査カード / INDEX一覧オーバーレイ / 高度ルーラー / 光学ターゲットブラケット / INFOモーダル
+ * JUMPING SINGULARITY — UI Controller (v1.1)
+ * 検査カード / FAVお気に入り / テイスト変身チップ / 短縮URL / シェア / INDEX一覧 / 高度ルーラー
  */
 
 const PUBLIC_BASE_URL = 'https://torusk.github.io/jumping-singularity';
 const SHORT_URL_CACHE_KEY = 'js_short_url_cache_v1';
+const FAVORITES_KEY = 'js_favorites_v1';
 
 const REMIX_PRESETS = [
   { name: 'Signal Orange', hex: '#FF521B' },
@@ -15,6 +16,15 @@ const REMIX_PRESETS = [
   { name: 'Carbon Black', hex: '#242933' },
 ];
 
+const STYLE_PRESETS = [
+  { id: 'original', label: 'そのまま', desc: '' },
+  { id: 'pixel', label: 'ドット絵風', desc: 'レトロでかわいいドット絵（ピクセルアート）風' },
+  { id: 'figure', label: '立体フィギュア', desc: 'ツヤ感のあるコレクタブル立体フィギュア風' },
+  { id: 'illust', label: 'ゆるイラスト', desc: '手描き感のあるやさしいゆるイラスト風' },
+  { id: 'pastel', label: 'パステル水彩', desc: 'ふんわり透明感のあるパステル水彩風' },
+  { id: 'mecha', label: 'メカ強化', desc: '精密な近未来メカニカル・ハイディテール仕様' },
+];
+
 export class GalleryUI {
   constructor({ metadata, sound, callbacks }) {
     this.metadata = metadata;
@@ -23,14 +33,16 @@ export class GalleryUI {
     this.callbacks = callbacks;
 
     this.mode = 'helix';
-    this.pickupOnly = false;
+    this.favOnly = false;
     this.colorFilter = 'all';
     this.searchQuery = '';
     this.sortBy = 'id';
 
+    this.favorites = this._loadFavorites();
     this.currentRobot = null;
     this.previewMode = 'square'; // 'square' | 'circle'
     this.selectedColor = null;
+    this.selectedStyle = STYLE_PRESETS[0];
     this.shortUrlCache = this._loadShortUrlCache();
     this.shortUrlInFlight = new Map();
     this.currentShortUrl = '';
@@ -38,8 +50,10 @@ export class GalleryUI {
     this._cacheElements();
     this._buildRulerTicks();
     this._buildColorFilterChips();
+    this._buildStyleChips();
     this._bindEvents();
     this._syncAudioButton();
+    this._syncFavCounts();
     this.renderIndex();
   }
 
@@ -52,9 +66,11 @@ export class GalleryUI {
     this.coordEl = document.getElementById('coord-telemetry');
     this.statusEl = document.getElementById('status-text');
     this.fovEl = document.getElementById('fov-readout');
+    this.toastEl = document.getElementById('toast');
 
     this.btnJump = document.getElementById('btn-random-jump');
-    this.btnPickup = document.getElementById('btn-pickup-toggle');
+    this.btnFav = document.getElementById('btn-fav-toggle');
+    this.topFavCount = document.getElementById('top-fav-count');
     this.btnAudio = document.getElementById('btn-audio-toggle');
     this.btnInfo = document.getElementById('btn-info');
 
@@ -73,7 +89,8 @@ export class GalleryUI {
     // 検査カード
     this.inspector = document.getElementById('inspector-card');
     this.inspId = document.getElementById('insp-id');
-    this.inspPickup = document.getElementById('insp-pickup');
+    this.inspFavBadge = document.getElementById('insp-fav-badge');
+    this.inspFavBtn = document.getElementById('insp-fav');
     this.inspMeta = document.getElementById('insp-meta');
     this.inspImgSquare = document.getElementById('insp-img-square');
     this.inspImgCircleLg = document.getElementById('insp-img-circle-lg');
@@ -85,12 +102,14 @@ export class GalleryUI {
     this.inspTabCircle = document.getElementById('insp-tab-circle');
     this.inspSwatches = document.getElementById('insp-swatches');
     this.inspColorName = document.getElementById('insp-color-name');
+    this.inspStyles = document.getElementById('insp-styles');
+    this.inspStyleName = document.getElementById('insp-style-name');
     this.inspPrompt = document.getElementById('insp-prompt');
     this.inspCopy = document.getElementById('insp-copy');
     this.inspCopyMuse = document.getElementById('insp-copy-muse');
     this.inspCopyUrl = document.getElementById('insp-copy-url');
+    this.inspCopyShare = document.getElementById('insp-copy-share');
     this.inspShortUrl = document.getElementById('insp-short-url');
-    this.inspDownload = document.getElementById('insp-download');
     this.inspPrev = document.getElementById('insp-prev');
     this.inspNext = document.getElementById('insp-next');
     this.inspClose = document.getElementById('insp-close');
@@ -100,7 +119,7 @@ export class GalleryUI {
     this.indexCount = document.getElementById('index-count');
     this.indexGrid = document.getElementById('index-grid');
     this.indexFilterAll = document.getElementById('index-filter-all');
-    this.indexFilterPickup = document.getElementById('index-filter-pickup');
+    this.indexFilterFav = document.getElementById('index-filter-fav');
     this.indexColorBar = document.getElementById('index-color-chips');
     this.indexSearch = document.getElementById('index-search');
     this.indexSort = document.getElementById('index-sort');
@@ -111,6 +130,86 @@ export class GalleryUI {
 
     // 背景巨大タイポ
     this.bgTypo = document.querySelector('.bg-typography');
+  }
+
+  _loadFavorites() {
+    const set = new Set();
+    try {
+      const raw = localStorage.getItem(FAVORITES_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach((id) => {
+            if (typeof id === 'string') set.add(id);
+          });
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return set;
+  }
+
+  _saveFavorites() {
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify([...this.favorites]));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  getFavorites() {
+    return new Set(this.favorites);
+  }
+
+  toggleFavorite(robotId) {
+    if (!robotId) return;
+    let added = false;
+    if (this.favorites.has(robotId)) {
+      this.favorites.delete(robotId);
+      this.sound.playTick(0.85);
+      this.showToast(`#${robotId} をお気に入りから解除しました`);
+    } else {
+      this.favorites.add(robotId);
+      added = true;
+      this.sound.playCopy();
+      this.showToast(`#${robotId} を FAV ★ に保存しました`);
+    }
+    this._saveFavorites();
+    this._syncFavCounts();
+    this._syncInspectorFav();
+    this.callbacks.onFavoritesChange?.(this.getFavorites());
+    if (this.favOnly) {
+      this.callbacks.onFilterChange?.(this.getFilterPredicate());
+    }
+    this.renderIndex();
+    return added;
+  }
+
+  _syncFavCounts() {
+    const count = this.favorites.size;
+    if (this.topFavCount) this.topFavCount.textContent = String(count);
+    if (this.indexFilterFav) this.indexFilterFav.textContent = `FAV ★ (${count})`;
+  }
+
+  _syncInspectorFav() {
+    const isFav = this.currentRobot ? this.favorites.has(this.currentRobot.id) : false;
+    if (this.inspFavBadge) this.inspFavBadge.hidden = !isFav;
+    if (this.inspFavBtn) {
+      this.inspFavBtn.classList.toggle('is-active', isFav);
+      this.inspFavBtn.setAttribute('aria-pressed', String(isFav));
+      this.inspFavBtn.title = isFav ? 'お気に入り解除 (F)' : 'お気に入りに保存 (F)';
+    }
+  }
+
+  showToast(message) {
+    if (!this.toastEl) return;
+    this.toastEl.textContent = message;
+    this.toastEl.classList.add('is-visible');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      this.toastEl.classList.remove('is-visible');
+    }, 2200);
   }
 
   _buildRulerTicks() {
@@ -164,6 +263,27 @@ export class GalleryUI {
     this.indexColorBar.appendChild(frag);
   }
 
+  _buildStyleChips() {
+    if (!this.inspStyles) return;
+    this.inspStyles.innerHTML = '';
+    STYLE_PRESETS.forEach((st) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'style-chip' + (st.id === this.selectedStyle.id ? ' is-active' : '');
+      btn.dataset.styleId = st.id;
+      btn.textContent = st.label;
+      btn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sound.playTick(1.08);
+        this.selectedStyle = st;
+        this.inspStyles.querySelectorAll('.style-chip').forEach((b) => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        this._updatePrompt();
+      });
+      this.inspStyles.appendChild(btn);
+    });
+  }
+
   _bindEvents() {
     this.btnJump?.addEventListener('click', () => {
       this.sound.unlock();
@@ -171,10 +291,15 @@ export class GalleryUI {
       this.callbacks.onRandomJump?.();
     });
 
-    this.btnPickup?.addEventListener('click', () => {
+    this.btnFav?.addEventListener('click', () => {
       this.sound.unlock();
-      this.sound.playTick(this.pickupOnly ? 0.9 : 1.15);
-      this.pickupOnly = !this.pickupOnly;
+      if (!this.favOnly && this.favorites.size === 0) {
+        this.sound.playTick(0.9);
+        this.showToast('ロボットを選んで ★ を押すとお気に入りに保存できます');
+        return;
+      }
+      this.sound.playTick(this.favOnly ? 0.9 : 1.15);
+      this.favOnly = !this.favOnly;
       this._syncFilterControls();
       this.callbacks.onFilterChange?.(this.getFilterPredicate());
       this.renderIndex();
@@ -249,6 +374,12 @@ export class GalleryUI {
     }
 
     // 検査カード操作
+    this.inspFavBtn?.addEventListener('click', () => {
+      this.sound.unlock();
+      if (this.currentRobot) {
+        this.toggleFavorite(this.currentRobot.id);
+      }
+    });
     this.inspTabSquare?.addEventListener('click', () => {
       this.sound.playTick(1.05);
       this.setPreviewMode('square');
@@ -273,8 +404,7 @@ export class GalleryUI {
     this.inspCopyMuse?.addEventListener('click', () => {
       this.sound.unlock();
       if (!this.currentRobot) return;
-      const url = this._getBestUrl(this.currentRobot);
-      const msg = `${url} このリンクのアバターにして！`;
+      const msg = this._buildShortMuseMessage(this.currentRobot);
       this._copyText(msg, this.inspCopyMuse, 'COPIED ✓');
     });
 
@@ -285,30 +415,32 @@ export class GalleryUI {
       this._copyText(url, this.inspCopyUrl, 'COPIED ✓');
     });
 
+    this.inspCopyShare?.addEventListener('click', () => {
+      this.sound.unlock();
+      if (!this.currentRobot) return;
+      const shareUrl = `${PUBLIC_BASE_URL}/?unit=${this.currentRobot.id}`;
+      this._copyText(shareUrl, this.inspCopyShare, 'COPIED ✓');
+    });
+
     this.inspCopy?.addEventListener('click', () => {
       this.sound.unlock();
       const text = this.inspPrompt?.value || '';
       this._copyText(text, this.inspCopy, 'COPIED ✓');
     });
 
-    this.inspDownload?.addEventListener('click', () => {
-      this.sound.unlock();
-      this.sound.playCopy();
-    });
-
     // INDEX フィルターバー
     this.indexFilterAll?.addEventListener('click', () => {
       this.sound.unlock();
       this.sound.playTick(0.95);
-      this.pickupOnly = false;
+      this.favOnly = false;
       this._syncFilterControls();
       this.callbacks.onFilterChange?.(this.getFilterPredicate());
       this.renderIndex();
     });
-    this.indexFilterPickup?.addEventListener('click', () => {
+    this.indexFilterFav?.addEventListener('click', () => {
       this.sound.unlock();
       this.sound.playTick(1.15);
-      this.pickupOnly = true;
+      this.favOnly = true;
       this._syncFilterControls();
       this.callbacks.onFilterChange?.(this.getFilterPredicate());
       this.renderIndex();
@@ -334,9 +466,9 @@ export class GalleryUI {
   }
 
   _syncFilterControls() {
-    this.btnPickup?.classList.toggle('is-active', this.pickupOnly);
-    this.indexFilterAll?.classList.toggle('is-active', !this.pickupOnly);
-    this.indexFilterPickup?.classList.toggle('is-active', this.pickupOnly);
+    this.btnFav?.classList.toggle('is-active', this.favOnly);
+    this.indexFilterAll?.classList.toggle('is-active', !this.favOnly);
+    this.indexFilterFav?.classList.toggle('is-active', this.favOnly);
 
     this.indexColorBar?.querySelectorAll('[data-color-filter]').forEach((el) => {
       el.classList.toggle('is-active', el.dataset.colorFilter === this.colorFilter);
@@ -345,7 +477,7 @@ export class GalleryUI {
 
   getFilterPredicate() {
     return (robot) => {
-      if (this.pickupOnly && !robot.pickup) return false;
+      if (this.favOnly && !this.favorites.has(robot.id)) return false;
       if (this.colorFilter !== 'all' && robot.color?.family !== this.colorFilter) return false;
       return true;
     };
@@ -386,7 +518,7 @@ export class GalleryUI {
   _updateStatusBar() {
     if (!this.statusEl) return;
     const activeCount = this.robots.filter(this.getFilterPredicate()).length;
-    const scope = this.pickupOnly ? `PICKUP ${activeCount}` : `${activeCount} / ${this.metadata.total}`;
+    const scope = this.favOnly ? `FAV ${activeCount}` : `${activeCount} / ${this.metadata.total}`;
     const filterTag = this.colorFilter !== 'all' ? ` · ${this.colorFilter.toUpperCase()}` : '';
     this.statusEl.textContent = `SYSTEM ACTIVE: ${scope} UNITS${filterTag} // MODE: ${this.mode.toUpperCase()}`;
   }
@@ -407,7 +539,7 @@ export class GalleryUI {
     if (this.rulerMarker && this.rulerValue) {
       const pct = Math.max(0, Math.min(100, data.altitude * 100));
       this.rulerMarker.style.bottom = `calc(${pct}% - 1px)`;
-      const meters = (data.altitude * 338).toFixed(0).padStart(3, '0');
+      const meters = (data.altitude * this.metadata.total).toFixed(0).padStart(3, '0');
       this.rulerValue.textContent = `U-${meters}`;
     }
 
@@ -417,6 +549,7 @@ export class GalleryUI {
       const idx = data.selectedRect ? data.selectedIndex : data.hoveredIndex;
       if (rect && idx >= 0) {
         const robot = this.robots[idx];
+        const isFav = this.favorites.has(robot.id);
         const pad = data.selectedRect ? 10 : 6;
         this.bracket.style.opacity = '1';
         this.bracket.style.transform = `translate3d(${rect.x - pad}px, ${rect.y - pad}px, 0)`;
@@ -424,7 +557,7 @@ export class GalleryUI {
         this.bracket.style.height = `${rect.height + pad * 2}px`;
         this.bracket.classList.toggle('is-locked', Boolean(data.selectedRect));
         if (this.bracketLabel) {
-          this.bracketLabel.textContent = `UNIT #${robot.id}${robot.pickup ? ' ★' : ''} · MUSE READY`;
+          this.bracketLabel.textContent = `UNIT #${robot.id}${isFav ? ' ★' : ''} · MUSE READY`;
         }
       } else {
         this.bracket.style.opacity = '0';
@@ -454,10 +587,10 @@ export class GalleryUI {
     this.body.classList.add('has-inspector');
 
     if (this.inspId) this.inspId.textContent = `UNIT #${robot.id}`;
-    if (this.inspPickup) this.inspPickup.hidden = !robot.pickup;
+    this._syncInspectorFav();
     if (this.inspMeta) {
       const fam = (robot.color?.family || 'neutral').toUpperCase();
-      this.inspMeta.textContent = `SRC #${robot.sourceId} // ${fam} // ${robot.color?.hex || ''}`;
+      this.inspMeta.textContent = `UNIT #${robot.id} // ${fam} // ${robot.color?.hex || ''}`;
     }
 
     // チラつき防止：まずサムネイルを設定し、高画質JPGロード完了で差し替え
@@ -474,16 +607,10 @@ export class GalleryUI {
     };
     preload.src = robot.full;
 
-    // ダウンロードリンク設定
-    if (this.inspDownload) {
-      this.inspDownload.href = robot.full;
-      this.inspDownload.download = `jumping-singularity-${robot.id}.jpg`;
-    }
-
     // 短縮URLを即時反映 or バックグラウンド生成
     this._syncShortUrlForRobot(robot);
 
-    // カラーチップ（抽出色＋アレンジ推奨プリセット）
+    // カラーチップ（先頭はオリジナルのまま）
     this._buildSwatches(robot);
     this.setPreviewMode(this.previewMode);
   }
@@ -573,15 +700,11 @@ export class GalleryUI {
   }
 
   _copyText(text, btnEl, copiedLabel) {
-    let copied = false;
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).catch(() => this._fallbackCopy(text));
-      copied = true;
     } else {
       this._fallbackCopy(text);
-      copied = true;
     }
-    if (!copied) return;
 
     this.sound.playCopy();
     if (!btnEl) return;
@@ -620,25 +743,25 @@ export class GalleryUI {
 
     const swatches = [];
     const seen = new Set();
-    const add = (name, hex, tag) => {
+    const add = (name, hex, isOriginal = false) => {
       const key = hex.toUpperCase();
       if (seen.has(key)) return;
       seen.add(key);
-      swatches.push({ name, hex: key, tag });
+      swatches.push({ name, hex: key, isOriginal });
     };
 
-    if (robot.color?.hex) add(`Accent (${robot.color.family})`, robot.color.hex, 'ORIG');
-    (robot.color?.palette || []).forEach((h, i) => add(`Palette ${i + 1}`, h, 'PAL'));
-    REMIX_PRESETS.forEach((p) => add(p.name, p.hex, 'REMIX'));
+    if (robot.color?.hex) add('オリジナル', robot.color.hex, true);
+    (robot.color?.palette || []).forEach((h, i) => add(`Palette ${i + 1}`, h, false));
+    REMIX_PRESETS.forEach((p) => add(p.name, p.hex, false));
 
-    this.selectedColor = swatches[0] || REMIX_PRESETS[0];
+    this.selectedColor = swatches[0] || { name: 'オリジナル', hex: '#FF521B', isOriginal: true };
 
     swatches.forEach((sw, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'swatch-btn' + (idx === 0 ? ' is-active' : '');
       btn.style.backgroundColor = sw.hex;
-      btn.title = `${sw.name} (${sw.hex})`;
+      btn.title = sw.isOriginal ? `オリジナル (${sw.hex})` : `${sw.name} (${sw.hex})`;
       btn.setAttribute('aria-label', `${sw.name} ${sw.hex}`);
       btn.addEventListener('click', () => {
         this.sound.unlock();
@@ -654,20 +777,45 @@ export class GalleryUI {
     this._updatePrompt();
   }
 
+  _buildShortMuseMessage(robot) {
+    const url = this._getBestUrl(robot);
+    const parts = [];
+    if (this.selectedStyle && this.selectedStyle.id !== 'original') {
+      parts.push(this.selectedStyle.label);
+    }
+    if (this.selectedColor && !this.selectedColor.isOriginal) {
+      parts.push(`${this.selectedColor.name}カラー`);
+    }
+    if (parts.length === 0) {
+      return `${url} このリンクのアバターにして！`;
+    }
+    return `${url} このリンクのアバターにして！（${parts.join('・')}でアレンジ）`;
+  }
+
   _updatePrompt() {
     if (!this.currentRobot || !this.inspPrompt || !this.selectedColor) return;
-    const { name, hex } = this.selectedColor;
+    const { name, hex, isOriginal } = this.selectedColor;
+    const style = this.selectedStyle || STYLE_PRESETS[0];
     const id = this.currentRobot.id;
     const url = this._getBestUrl(this.currentRobot);
 
     if (this.inspColorName) {
-      this.inspColorName.textContent = `${name} · ${hex}`;
+      this.inspColorName.textContent = isOriginal ? `オリジナル · ${hex}` : `${name} · ${hex}`;
+    }
+    if (this.inspStyleName) {
+      this.inspStyleName.textContent = style.label;
     }
 
-    this.inspPrompt.value =
-      `${url} このリンクのミニロボット（#${id}）をベースに、Museの丸アイコン用アバターにして！\n` +
-      `・色アレンジ：${name}（${hex}）を基調に変更\n` +
-      `・背景：明るくクリーンな白背景、顔と表情が大きく映る構図`;
+    const lines = [`${url} このリンクのミニロボット（#${id}）をベースに、Museの丸アイコン用アバターにして！`];
+    if (style.id !== 'original') {
+      lines.push(`・テイスト：${style.desc}`);
+    }
+    if (!isOriginal) {
+      lines.push(`・色アレンジ：${name}（${hex}）を基調に変更`);
+    }
+    lines.push('・背景：明るくクリーンな白背景、顔と表情が大きく映る構図');
+
+    this.inspPrompt.value = lines.join('\n');
   }
 
   setPreviewMode(mode) {
@@ -691,7 +839,9 @@ export class GalleryUI {
       });
     }
 
-    if (this.sortBy === 'spectrum') {
+    if (this.sortBy === 'recommend') {
+      list.sort((a, b) => Number(Boolean(b.pickup)) - Number(Boolean(a.pickup)) || a.index - b.index);
+    } else if (this.sortBy === 'spectrum') {
       list.sort((a, b) => (a.color?.hue ?? 0) - (b.color?.hue ?? 0));
     } else if (this.sortBy === 'brightness') {
       list.sort((a, b) => (b.color?.brightness ?? 0) - (a.color?.brightness ?? 0));
@@ -701,6 +851,19 @@ export class GalleryUI {
 
     if (this.indexCount) {
       this.indexCount.textContent = `${list.length} UNITS`;
+    }
+
+    this.indexGrid.innerHTML = '';
+
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'index-empty';
+      empty.textContent = this.favOnly
+        ? 'お気に入りがまだありません。気になるロボットを開いて ★ を押してね！'
+        : '条件に一致するロボットが見つかりませんでした。';
+      this.indexGrid.appendChild(empty);
+      this._updateStatusBar();
+      return;
     }
 
     const frag = document.createDocumentFragment();
@@ -723,10 +886,10 @@ export class GalleryUI {
       img.decoding = 'async';
       imgWrap.appendChild(img);
 
-      if (robot.pickup) {
+      if (this.favorites.has(robot.id)) {
         const badge = document.createElement('span');
         badge.className = 'index-pickup-dot';
-        badge.title = 'PICKUP';
+        badge.title = 'FAV ★';
         imgWrap.appendChild(badge);
       }
 
@@ -746,7 +909,6 @@ export class GalleryUI {
       frag.appendChild(card);
     });
 
-    this.indexGrid.innerHTML = '';
     this.indexGrid.appendChild(frag);
     this._updateStatusBar();
   }

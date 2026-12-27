@@ -7,6 +7,20 @@ import { MechanicalDial, MODES } from './dial.js';
 import { GalleryScene } from './scene.js';
 import { GalleryUI } from './ui.js';
 
+function syncUrlUnit(robotId) {
+  try {
+    const url = new URL(window.location.href);
+    if (robotId) {
+      url.searchParams.set('unit', robotId);
+    } else {
+      url.searchParams.delete('unit');
+    }
+    window.history.replaceState({}, '', url);
+  } catch {
+    // ignore history errors
+  }
+}
+
 async function bootstrap() {
   const sound = new SoundEngine();
 
@@ -35,6 +49,7 @@ async function bootstrap() {
     dial?.setMode(mode);
     ui?.setMode(mode);
     ui?.openInspector(null);
+    syncUrlUnit(null);
   };
 
   const stepSelectedRobot = (delta) => {
@@ -69,21 +84,24 @@ async function bootstrap() {
       onFilterChange: (pred) => {
         scene?.setFilter(pred);
       },
+      onFavoritesChange: (favSet) => {
+        scene?.setFavorites(favSet);
+      },
       onAltitudeChange: (norm) => {
         scene?.setAltitude(norm);
       },
       onCloseInspector: () => {
         scene?.clearSelection({ silent: true });
         ui?.openInspector(null);
+        syncUrlUnit(null);
       },
       onStepRobot: (delta) => stepSelectedRobot(delta),
       onIndexSelect: (robotIndex) => {
         if (!scene) return;
-        // INDEXから選んだ場合は、3D空間へ切り替えず検査カードだけ開くか、3Dズームインするか
-        // ここでは直接検査カードを開き、裏の3Dも対象を選んでおく
         const robot = metadata.robots[robotIndex];
         scene.selectedIndex = robotIndex;
         ui.openInspector(robot);
+        syncUrlUnit(robot.id);
       },
     },
   });
@@ -94,6 +112,8 @@ async function bootstrap() {
     onModeChange: (mode) => {
       scene?.setMode(mode);
       ui?.setMode(mode);
+      ui?.openInspector(null);
+      syncUrlUnit(null);
     },
     onZoomChange: (norm) => {
       scene?.setZoom(norm);
@@ -112,6 +132,7 @@ async function bootstrap() {
         sound.playLockOn();
       }
       ui.openInspector(robot);
+      syncUrlUnit(robot?.id || null);
     },
     onTelemetry: (telemetry) => {
       ui.updateTelemetry(telemetry);
@@ -119,8 +140,22 @@ async function bootstrap() {
   });
 
   await scene.init();
+  scene.setFavorites(ui.getFavorites());
   ui.setMode('helix');
   ui.hideLoader();
+
+  // ?unit=022 などの直接リンクを自動オープン
+  const params = new URLSearchParams(window.location.search);
+  const unitParam = params.get('unit');
+  if (unitParam) {
+    const padded = unitParam.replace(/\D/g, '').padStart(3, '0');
+    const targetIdx = metadata.robots.findIndex((r) => r.id === padded);
+    if (targetIdx >= 0) {
+      setTimeout(() => {
+        scene.selectRobot(targetIdx, { cinematicJump: true });
+      }, 280);
+    }
+  }
 
   // キーボードショートカット
   window.addEventListener('keydown', (ev) => {
@@ -140,6 +175,11 @@ async function bootstrap() {
         dial.setMode(scene.mode, { silent: true });
         ui.setMode(scene.mode);
       }
+    } else if (ev.key === 'f' || ev.key === 'F') {
+      if (ui.currentRobot) {
+        sound.unlock();
+        ui.toggleFavorite(ui.currentRobot.id);
+      }
     } else if (ev.key === 'ArrowRight') {
       if (scene.selectedIndex >= 0) {
         sound.playTick(1.05);
@@ -156,6 +196,7 @@ async function bootstrap() {
       } else if (scene.selectedIndex >= 0 || ui.currentRobot) {
         scene.clearSelection({ silent: true });
         ui.openInspector(null);
+        syncUrlUnit(null);
       }
     } else if (ev.key === 'm' || ev.key === 'M') {
       sound.toggle();

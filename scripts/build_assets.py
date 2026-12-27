@@ -32,6 +32,7 @@ ATLAS_DIR = OUT_DIR / "assets" / "atlas"
 DATA_DIR = OUT_DIR / "data"
 
 ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+MAX_ROBOTS = 333
 
 FULL_SIZE = 1024
 FULL_QUALITY = 90
@@ -252,6 +253,9 @@ def main() -> None:
 
     for digest, dup_names in dup_map.items():
         duplicate_groups.append([seen_hashes[digest]["sourceFile"], *dup_names])
+
+    if MAX_ROBOTS is not None:
+        unique_entries = unique_entries[:MAX_ROBOTS]
 
     total = len(unique_entries)
     cells_per_sheet = ATLAS_GRID * ATLAS_GRID

@@ -1,6 +1,6 @@
 {
   "title": "JUMPING SINGULARITY",
-  "total": 338,
+  "total": 333,
   "sourceCount": 343,
   "duplicateCount": 5,
   "duplicateGroups": [
@@ -48,13 +48,13 @@
       "id": "red",
       "label": "RED / CORAL",
       "hex": "#E05A47",
-      "count": 69
+      "count": 68
     },
     {
       "id": "orange",
       "label": "ORANGE / AMBER",
       "hex": "#EB7B34",
-      "count": 116
+      "count": 115
     },
     {
       "id": "yellow",
@@ -72,19 +72,19 @@
       "id": "cyan",
       "label": "CYAN / TEAL",
       "hex": "#3FA3B8",
-      "count": 69
+      "count": 68
     },
     {
       "id": "blue",
       "label": "BLUE / COBALT",
       "hex": "#4A78C2",
-      "count": 62
+      "count": 61
     },
     {
       "id": "purple",
       "label": "PURPLE / VIOLET",
       "hex": "#8B68BD",
-      "count": 5
+      "count": 4
     },
     {
       "id": "pink",
@@ -14085,217 +14085,6 @@
         "brightness": 0.464
       },
       "sha256": "93e712513a19d46d"
-    },
-    {
-      "id": "334",
-      "index": 333,
-      "sourceId": "338",
-      "sourceFile": "338.png",
-      "pickup": false,
-      "aliases": [],
-      "full": "assets/full/334.jpg",
-      "thumb": "assets/thumbs/334.webp",
-      "atlas": {
-        "sheet": 1,
-        "col": 13,
-        "row": 4,
-        "u": 0.8125,
-        "v": 0.25,
-        "w": 0.0625,
-        "h": 0.0625
-      },
-      "color": {
-        "hex": "#D0AE5F",
-        "rgb": [
-          208,
-          174,
-          95
-        ],
-        "hsl": [
-          41.9,
-          54.6,
-          59.4
-        ],
-        "hue": 41.9,
-        "family": "orange",
-        "dominantHex": "#DED096",
-        "palette": [
-          "#DED096",
-          "#8B6E42"
-        ],
-        "brightness": 0.725
-      },
-      "sha256": "c9885822a57cf2c5"
-    },
-    {
-      "id": "335",
-      "index": 334,
-      "sourceId": "339",
-      "sourceFile": "339.png",
-      "pickup": false,
-      "aliases": [],
-      "full": "assets/full/335.jpg",
-      "thumb": "assets/thumbs/335.webp",
-      "atlas": {
-        "sheet": 1,
-        "col": 14,
-        "row": 4,
-        "u": 0.875,
-        "v": 0.25,
-        "w": 0.0625,
-        "h": 0.0625
-      },
-      "color": {
-        "hex": "#294047",
-        "rgb": [
-          41,
-          64,
-          71
-        ],
-        "hsl": [
-          194.0,
-          26.8,
-          22.0
-        ],
-        "hue": 194.0,
-        "family": "cyan",
-        "dominantHex": "#1E2025",
-        "palette": [
-          "#1E2025",
-          "#37373B",
-          "#434C52"
-        ],
-        "brightness": 0.324
-      },
-      "sha256": "a91b19e3ce63ad65"
-    },
-    {
-      "id": "336",
-      "index": 335,
-      "sourceId": "340",
-      "sourceFile": "340.png",
-      "pickup": false,
-      "aliases": [],
-      "full": "assets/full/336.jpg",
-      "thumb": "assets/thumbs/336.webp",
-      "atlas": {
-        "sheet": 1,
-        "col": 15,
-        "row": 4,
-        "u": 0.9375,
-        "v": 0.25,
-        "w": 0.0625,
-        "h": 0.0625
-      },
-      "color": {
-        "hex": "#8E534E",
-        "rgb": [
-          142,
-          83,
-          78
-        ],
-        "hsl": [
-          4.7,
-          29.1,
-          43.1
-        ],
-        "hue": 4.7,
-        "family": "red",
-        "dominantHex": "#5C5156",
-        "palette": [
-          "#5C5156",
-          "#E4E4E9",
-          "#898A93"
-        ],
-        "brightness": 0.657
-      },
-      "sha256": "4f436c94ac5d0577"
-    },
-    {
-      "id": "337",
-      "index": 336,
-      "sourceId": "341",
-      "sourceFile": "341.png",
-      "pickup": false,
-      "aliases": [
-        "342.png"
-      ],
-      "full": "assets/full/337.jpg",
-      "thumb": "assets/thumbs/337.webp",
-      "atlas": {
-        "sheet": 1,
-        "col": 0,
-        "row": 5,
-        "u": 0.0,
-        "v": 0.3125,
-        "w": 0.0625,
-        "h": 0.0625
-      },
-      "color": {
-        "hex": "#B65ABD",
-        "rgb": [
-          182,
-          90,
-          189
-        ],
-        "hsl": [
-          295.8,
-          42.9,
-          54.7
-        ],
-        "hue": 295.8,
-        "family": "purple",
-        "dominantHex": "#5F496B",
-        "palette": [
-          "#5F496B",
-          "#B189A6",
-          "#BF677D"
-        ],
-        "brightness": 0.519
-      },
-      "sha256": "73f29c0243e85aed"
-    },
-    {
-      "id": "338",
-      "index": 337,
-      "sourceId": "343",
-      "sourceFile": "343.png",
-      "pickup": false,
-      "aliases": [],
-      "full": "assets/full/338.jpg",
-      "thumb": "assets/thumbs/338.webp",
-      "atlas": {
-        "sheet": 1,
-        "col": 1,
-        "row": 5,
-        "u": 0.0625,
-        "v": 0.3125,
-        "w": 0.0625,
-        "h": 0.0625
-      },
-      "color": {
-        "hex": "#2C3B4E",
-        "rgb": [
-          44,
-          59,
-          78
-        ],
-        "hsl": [
-          213.5,
-          27.9,
-          23.9
-        ],
-        "hue": 213.5,
-        "family": "blue",
-        "dominantHex": "#E1E4E7",
-        "palette": [
-          "#E1E4E7",
-          "#5F4B56",
-          "#EFF1F3"
-        ],
-        "brightness": 0.743
-      },
-      "sha256": "50863b6db4d861e3"
     }
   ]
 }

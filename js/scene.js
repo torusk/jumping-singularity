@@ -1,6 +1,6 @@
 /**
  * JUMPING SINGULARITY — Three.js WebGL 3D Gallery Engine
- * 純白〜プラチナホワイト空間 × 2ドローコールInstancedMesh（全338体）
+ * 純白〜プラチナホワイト空間 × 2ドローコールInstancedMesh（全333体）
  * 4モード3Dモーフィング: HELIX / ZERO-G / SPHERE / INDEX
  */
 
@@ -151,6 +151,7 @@ export class GalleryScene {
     this.selectedIndex = -1;
     this.hoveredIndex = -1;
     this.filterFlags = new Array(this.count).fill(true);
+    this.favoriteIds = new Set();
 
     // カメラ・操作状態
     this.clock = new THREE.Clock();
@@ -352,7 +353,7 @@ export class GalleryScene {
       });
     }
 
-    // 2. ZERO-G（無重力フィールドに338体が浮遊）
+    // 2. ZERO-G（無重力フィールドに333体が浮遊）
     for (let i = 0; i < this.count; i++) {
       // 中心が詰まりすぎない層状ランダム分布
       const band = (i / this.count) * 2 - 1; // -1..1
@@ -475,7 +476,7 @@ export class GalleryScene {
             visuals[localIdx * 4 + 0] = 0; // hover
             visuals[localIdx * 4 + 1] = 0; // selected
             visuals[localIdx * 4 + 2] = 1; // opacity
-            visuals[localIdx * 4 + 3] = r.pickup ? 1 : 0;
+            visuals[localIdx * 4 + 3] = this.favoriteIds.has(r.id) ? 1 : 0;
           });
 
           geom.setAttribute('aUvRect', new THREE.InstancedBufferAttribute(uvRects, 4));
@@ -728,6 +729,10 @@ export class GalleryScene {
     for (let i = 0; i < this.count; i++) {
       this.filterFlags[i] = predicate ? Boolean(predicate(this.robots[i], i)) : true;
     }
+  }
+
+  setFavorites(favSet) {
+    this.favoriteIds = favSet instanceof Set ? new Set(favSet) : new Set();
   }
 
   /** 対象ロボにフォーカス */
@@ -1045,7 +1050,7 @@ export class GalleryScene {
           this.hoverAmt[idx],
           this.selectAmt[idx],
           this.curAlpha[idx],
-          this.robots[idx].pickup ? 1 : 0
+          this.favoriteIds.has(this.robots[idx].id) ? 1 : 0
         );
       }
       mesh.instanceMatrix.needsUpdate = true;

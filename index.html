@@ -3,8 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JUMPING SINGULARITY — 338 AI Mini Robot Gallery for Muse</title>
-  <meta name="description" content="全338体のAIミニロボットを3D空間で探索し、Museのアバター素材として高画質JPG＆プロンプト付きで保存できるWebGLギャラリー。" />
+  <title>JUMPING SINGULARITY — 333 AI Mini Robot Gallery for Muse</title>
+  <meta name="description" content="全333体のAIミニロボットを純白の3D空間で探索し、短縮URLを貼るだけでMuseのアバターに変身できるWebGLギャラリー。" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="JUMPING SINGULARITY — 333 AI Mini Robot Gallery for Muse" />
+  <meta property="og:description" content="全333体のAIミニロボットを純白の3D空間で探索し、短縮URLを貼るだけでMuseのアバターに変身。" />
+  <meta property="og:url" content="https://torusk.github.io/jumping-singularity/" />
+  <meta property="og:image" content="https://torusk.github.io/jumping-singularity/assets/ogp.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="JUMPING SINGULARITY — 333 AI Mini Robot Gallery for Muse" />
+  <meta name="twitter:description" content="全333体のAIミニロボットを純白の3D空間で探索し、短縮URLを貼るだけでMuseのアバターに変身。" />
+  <meta name="twitter:image" content="https://torusk.github.io/jumping-singularity/assets/ogp.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -57,7 +67,7 @@
         </svg>
         <div class="brand-titles">
           <h1 class="brand-title">JUMPING SINGULARITY</h1>
-          <div class="brand-sub">338 AIRBORNE UNITS // 91 PICKUP</div>
+          <div class="brand-sub">333 AIRBORNE UNITS // MUSE READY</div>
         </div>
       </div>
       <div id="coord-telemetry" class="coord-telemetry">X: 0.0 / Y: 0.0 / Z: 22.0</div>
@@ -68,9 +78,9 @@
         <span class="btn-dot"></span>
         <span>RANDOM JUMP</span>
       </button>
-      <button id="btn-pickup-toggle" type="button" class="action-btn" title="厳選91体のみ表示">
-        <span class="pickup-pip"></span>
-        <span>PICKUP 91</span>
+      <button id="btn-fav-toggle" type="button" class="action-btn" title="お気に入りに登録したロボットのみ表示">
+        <span class="fav-pip" aria-hidden="true">★</span>
+        <span>FAV <strong id="top-fav-count">0</strong></span>
       </button>
       <button id="btn-audio-toggle" type="button" class="action-btn" aria-pressed="true" title="機械音 ON/OFF (M)">
         <svg class="audio-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
@@ -89,7 +99,7 @@
   <aside id="altitude-ruler" aria-label="高度ルーラー（クリック・ドラッグで移動）">
     <div id="ruler-ticks" class="ruler-ticks"></div>
     <div id="ruler-marker" class="ruler-marker">
-      <span id="ruler-value" class="ruler-value">U-142</span>
+      <span id="ruler-value" class="ruler-value">U-140</span>
       <span class="ruler-pin"></span>
     </div>
   </aside>
@@ -152,7 +162,7 @@
 
   <!-- 左下テレメトリ / 右下補助 -->
   <footer class="status-bar">
-    <span id="status-text" class="status-text">SYSTEM ACTIVE: 338 / 338 UNITS // MODE: HELIX</span>
+    <span id="status-text" class="status-text">SYSTEM ACTIVE: 333 / 333 UNITS // MODE: HELIX</span>
     <span id="fov-readout" class="fov-readout">FOV 45° // ZOOM 1.2X</span>
   </footer>
 
@@ -162,16 +172,17 @@
       <div class="index-toolbar">
         <div class="index-toolbar-left">
           <div class="segmented">
-            <button id="index-filter-all" type="button" class="seg-btn is-active">ALL (338)</button>
-            <button id="index-filter-pickup" type="button" class="seg-btn">PICKUP (91)</button>
+            <button id="index-filter-all" type="button" class="seg-btn is-active">ALL (333)</button>
+            <button id="index-filter-fav" type="button" class="seg-btn">FAV ★ (0)</button>
           </div>
-          <span id="index-count" class="index-count">338 UNITS</span>
+          <span id="index-count" class="index-count">333 UNITS</span>
         </div>
 
         <div class="index-toolbar-right">
           <input id="index-search" type="search" class="index-search" placeholder="ID / COLOR..." aria-label="IDまたは色で検索" />
           <select id="index-sort" class="index-sort" aria-label="並び替え">
             <option value="id">SORT: ID</option>
+            <option value="recommend">SORT: RECOMMEND</option>
             <option value="spectrum">SORT: SPECTRUM</option>
             <option value="brightness">SORT: BRIGHTNESS</option>
           </select>
@@ -185,17 +196,18 @@
   </section>
 
   <!-- 選択時のフロストホワイト検査カード -->
-  <aside id="inspector-card" class="inspector-card" aria-label="ロボット詳細・保存・Museプロンプト">
+  <aside id="inspector-card" class="inspector-card" aria-label="ロボット詳細・Muse変身・シェア">
     <div class="insp-header">
       <div class="insp-title-block">
         <div class="insp-title-row">
           <h2 id="insp-id" class="insp-id">UNIT #001</h2>
-          <span id="insp-pickup" class="insp-pickup-badge" hidden>PICKUP ★</span>
+          <span id="insp-fav-badge" class="insp-fav-badge" hidden>FAV ★</span>
         </div>
         <div id="insp-meta" class="insp-meta">SRC #001 // ORANGE // #B07F47</div>
       </div>
 
       <div class="insp-nav">
+        <button id="insp-fav" type="button" class="icon-btn insp-fav-btn" title="お気に入りに保存 (F)" aria-pressed="false" aria-label="お気に入りに追加">★</button>
         <button id="insp-prev" type="button" class="icon-btn" title="前へ (←)" aria-label="前のロボット">←</button>
         <button id="insp-next" type="button" class="icon-btn" title="次へ (→)" aria-label="次のロボット">→</button>
         <button id="insp-close" type="button" class="icon-btn" title="閉じる (Esc)" aria-label="検査カードを閉じる">×</button>
@@ -229,10 +241,18 @@
 
     <div class="insp-section">
       <div class="insp-section-head">
-        <span class="insp-label">COLOR CHIP / REMIX</span>
-        <span id="insp-color-name" class="insp-color-name">Signal Orange · #FF521B</span>
+        <span class="insp-label">COLOR CHIP</span>
+        <span id="insp-color-name" class="insp-color-name">オリジナル</span>
       </div>
       <div id="insp-swatches" class="insp-swatches"></div>
+    </div>
+
+    <div class="insp-section">
+      <div class="insp-section-head">
+        <span class="insp-label">STYLE REMIX</span>
+        <span id="insp-style-name" class="insp-color-name">そのまま</span>
+      </div>
+      <div id="insp-styles" class="insp-styles"></div>
     </div>
 
     <div class="insp-section">
@@ -246,7 +266,7 @@
       </div>
       <div class="insp-sub-actions">
         <button id="insp-copy-url" type="button" class="sub-action-btn">短縮URLをコピー</button>
-        <a id="insp-download" class="sub-action-btn sub-download" href="#" download="jumping-singularity-001.jpg">JPG保存 (1024px) ↓</a>
+        <button id="insp-copy-share" type="button" class="sub-action-btn">このロボをシェア</button>
       </div>
     </div>
 
@@ -255,7 +275,7 @@
         <span class="insp-label">REMIX PROMPT (WITH LINK)</span>
         <button id="insp-copy" type="button" class="copy-btn">アレンジ指示をコピー</button>
       </div>
-      <textarea id="insp-prompt" class="insp-prompt" rows="4" readonly aria-label="Muse用色変えアレンジプロンプト"></textarea>
+      <textarea id="insp-prompt" class="insp-prompt" rows="4" readonly aria-label="Muse用アレンジプロンプト"></textarea>
     </div>
 
     <div class="insp-terms">
@@ -271,7 +291,7 @@
       <div class="info-header">
         <div>
           <h2 id="info-modal-title" class="info-title">JUMPING SINGULARITY</h2>
-          <p class="info-subtitle">338 AI Mini Robot Avatar Archive for Muse</p>
+          <p class="info-subtitle">333 AI Mini Robot Avatar Archive for Muse</p>
         </div>
         <button id="info-close" type="button" class="icon-btn" aria-label="閉じる">×</button>
       </div>
@@ -280,17 +300,17 @@
         <div class="info-block">
           <h3>利用ガイドライン</h3>
           <ul class="info-list">
-            <li><strong class="ok">OK:</strong> Muse等の個人アバター・アイコン利用、色変え・背景変更・プロンプトによる改変・アレンジ</li>
+            <li><strong class="ok">OK:</strong> Muse等の個人アバター・アイコン利用、色変え・テイスト変換・アレンジ</li>
             <li><strong class="ok">クレジット:</strong> 表記不要（自由にお使いください）</li>
             <li><strong class="ng">NG:</strong> 元画像データの再配布・素材集としての二次配布・販売</li>
           </ul>
         </div>
 
         <div class="info-block">
-          <h3>収録データ</h3>
+          <h3>収録データ &amp; 使い方</h3>
           <p class="info-text">
-            元データ343枚からSHA-256完全一致の重複5組を除去した <strong>全338体</strong> を収録。<br />
-            厳選フォルダの重複1組を整理した <strong>厳選91体</strong> にはオレンジの <code>★</code> マークが付いています。
+            <strong>全333体</strong> のAIミニロボットを収録。気になるロボットを選んで「<strong>Muse用 変身メッセージをコピー</strong>」を押し、そのまま Muse へ貼るだけで変身できます。<br />
+            <code>★</code> ボタンでブラウザにお気に入りを保存でき、<code>?unit=022</code> のようなURLで特定のロボットを直接シェアすることもできます。
           </p>
         </div>
 
@@ -299,6 +319,7 @@
           <div class="shortcut-grid">
             <span><kbd>1</kbd>–<kbd>4</kbd></span><span>HELIX / ZERO-G / SPHERE / INDEX</span>
             <span><kbd>R</kbd></span><span>RANDOM JUMP（相棒召喚）</span>
+            <span><kbd>F</kbd></span><span>選択中をお気に入り登録 / 解除</span>
             <span><kbd>←</kbd> <kbd>→</kbd></span><span>前後のロボットへ移動</span>
             <span><kbd>M</kbd></span><span>機械音 SFX ON / OFF</span>
             <span><kbd>Esc</kbd></span><span>選択解除 / 閉じる</span>
@@ -307,6 +328,9 @@
       </div>
     </div>
   </div>
+
+  <!-- フロストトースト通知 -->
+  <div id="toast" class="toast" aria-live="polite"></div>
 
   <!-- 起動ローダー -->
   <div id="loader" class="loader" aria-live="polite">
