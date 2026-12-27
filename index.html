@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JUMPING SINGULARITY — 338 AI Mini Robot Gallery for Muse</title>
+  <meta name="description" content="全338体のAIミニロボットを3D空間で探索し、Museのアバター素材として高画質JPG＆プロンプト付きで保存できるWebGLギャラリー。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-mode="helix">
+  <!-- WebGL 3D Stage -->
+  <div id="webgl-stage">
+    <canvas id="scene-canvas" aria-label="JUMPING SINGULARITY 3D Gallery"></canvas>
+  </div>
+
+  <!-- 案1要素: 背面の巨大スイス・タイポグラフィ -->
+  <div class="bg-typography" aria-hidden="true">
+    <div class="bg-typo-line">JUMPING</div>
+    <div class="bg-typo-line bg-typo-sub">SINGULARITY</div>
+  </div>
+
+  <!-- 案1要素: 光学クロスヘア & ガイドライン -->
+  <div class="optical-overlay" aria-hidden="true">
+    <div class="guide-h guide-top"></div>
+    <div class="guide-h guide-mid"></div>
+    <div class="guide-h guide-bot"></div>
+    <div class="guide-v guide-left"></div>
+    <div class="guide-v guide-center"></div>
+    <div class="guide-v guide-right"></div>
+
+    <span class="crosshair ch-1"></span>
+    <span class="crosshair ch-2"></span>
+    <span class="crosshair ch-3"></span>
+    <span class="crosshair ch-4"></span>
+    <span class="crosshair ch-5"></span>
+  </div>
+
+  <!-- 光学ターゲットブラケット（ホバー／選択時に追従） -->
+  <div id="target-bracket" aria-hidden="true">
+    <span class="bracket-corner bc-tl"></span>
+    <span class="bracket-corner bc-tr"></span>
+    <span class="bracket-corner bc-bl"></span>
+    <span class="bracket-corner bc-br"></span>
+    <div id="bracket-label" class="bracket-label">UNIT #001 · MUSE READY</div>
+  </div>
+
+  <!-- トップバー -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-row">
+        <svg class="brand-logo" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
+          <path d="M5 17L12 5h4l-7 12H5zm7 6L19 11h4l-7 12h-4z" fill="currentColor"/>
+          <circle cx="22.5" cy="6.5" r="2.5" fill="#FF521B"/>
+        </svg>
+        <div class="brand-titles">
+          <h1 class="brand-title">JUMPING SINGULARITY</h1>
+          <div class="brand-sub">338 AIRBORNE UNITS // 91 PICKUP</div>
+        </div>
+      </div>
+      <div id="coord-telemetry" class="coord-telemetry">X: 0.0 / Y: 0.0 / Z: 22.0</div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-random-jump" type="button" class="action-btn btn-jump" title="ランダムなロボットへ飛び込んで着地 (R)">
+        <span class="btn-dot"></span>
+        <span>RANDOM JUMP</span>
+      </button>
+      <button id="btn-pickup-toggle" type="button" class="action-btn" title="厳選91体のみ表示">
+        <span class="pickup-pip"></span>
+        <span>PICKUP 91</span>
+      </button>
+      <button id="btn-audio-toggle" type="button" class="action-btn" aria-pressed="true" title="機械音 ON/OFF (M)">
+        <svg class="audio-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+          <path d="M3 8h3l4-3.5v11L6 12H3V8z" fill="currentColor"/>
+          <path class="wave" d="M13 7a4.2 4.2 0 0 1 0 6M15.4 4.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span class="audio-label">SFX ON</span>
+      </button>
+      <button id="btn-info" type="button" class="action-btn btn-info" title="利用条件・操作方法">
+        <span>INFO</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 案3要素: 右端の精密高度ルーラー -->
+  <aside id="altitude-ruler" aria-label="高度ルーラー（クリック・ドラッグで移動）">
+    <div id="ruler-ticks" class="ruler-ticks"></div>
+    <div id="ruler-marker" class="ruler-marker">
+      <span id="ruler-value" class="ruler-value">U-142</span>
+      <span class="ruler-pin"></span>
+    </div>
+  </aside>
+
+  <!-- 案3要素: 下部中央フロストピルバー -->
+  <nav id="mode-pill" class="mode-pill" aria-label="表示モード切替">
+    <button type="button" class="pill-btn is-active" data-pill-mode="helix">
+      <span class="pill-led"></span>HELIX
+    </button>
+    <button type="button" class="pill-btn" data-pill-mode="zero-g">
+      <span class="pill-led"></span>ZERO-G
+    </button>
+    <button type="button" class="pill-btn" data-pill-mode="sphere">
+      <span class="pill-led"></span>SPHERE
+    </button>
+    <button type="button" class="pill-btn" data-pill-mode="index">
+      <span class="pill-led"></span>INDEX
+    </button>
+  </nav>
+
+  <!-- 案1要素: 右下の精密アルミ＆オレンジ機械式ダイヤルユニット -->
+  <aside id="mechanical-dial" class="dial-unit" aria-label="モード切替機械式ダイヤル">
+    <div class="dial-mode-labels">
+      <button type="button" data-dial-mode="helix" class="dial-label is-active">HELIX</button>
+      <button type="button" data-dial-mode="zero-g" class="dial-label">ZERO-G</button>
+      <button type="button" data-dial-mode="sphere" class="dial-label">SPHERE</button>
+      <button type="button" data-dial-mode="index" class="dial-label">INDEX</button>
+    </div>
+
+    <div class="dial-body">
+      <div class="dial-meta-col">
+        <span class="dial-meta-key">MODE</span>
+        <span id="dial-readout" class="dial-meta-val">HELIX</span>
+        <span class="dial-meta-hint">DRAG / CLICK</span>
+      </div>
+
+      <div id="dial-knob" class="dial-knob-wrap" role="slider" tabindex="0" aria-label="表示モードダイヤル">
+        <svg class="dial-arc-svg" viewBox="0 0 108 108" aria-hidden="true">
+          <g transform="rotate(135 54 54)">
+            <circle id="dial-arc-track" class="dial-arc-track" cx="54" cy="54" r="46" />
+            <circle id="dial-arc-active" class="dial-arc-active" cx="54" cy="54" r="46" />
+          </g>
+        </svg>
+        <div id="dial-rotor" class="dial-rotor">
+          <div class="dial-cap">
+            <span class="dial-notch"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dial-slider-col" aria-label="カメラ距離スライダー">
+        <button id="dial-zoom-plus" type="button" class="slider-step" title="ズームイン">+</button>
+        <div class="slider-track-wrap">
+          <input id="dial-zoom-slider" class="zoom-slider" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="カメラ距離" />
+        </div>
+        <button id="dial-zoom-minus" type="button" class="slider-step" title="ズームアウト">−</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 左下テレメトリ / 右下補助 -->
+  <footer class="status-bar">
+    <span id="status-text" class="status-text">SYSTEM ACTIVE: 338 / 338 UNITS // MODE: HELIX</span>
+    <span id="fov-readout" class="fov-readout">FOV 45° // ZOOM 1.2X</span>
+  </footer>
+
+  <!-- INDEX フラット一覧オーバーレイ -->
+  <section id="index-overlay" class="index-overlay" aria-label="ロボット一覧">
+    <div class="index-panel">
+      <div class="index-toolbar">
+        <div class="index-toolbar-left">
+          <div class="segmented">
+            <button id="index-filter-all" type="button" class="seg-btn is-active">ALL (338)</button>
+            <button id="index-filter-pickup" type="button" class="seg-btn">PICKUP (91)</button>
+          </div>
+          <span id="index-count" class="index-count">338 UNITS</span>
+        </div>
+
+        <div class="index-toolbar-right">
+          <input id="index-search" type="search" class="index-search" placeholder="ID / COLOR..." aria-label="IDまたは色で検索" />
+          <select id="index-sort" class="index-sort" aria-label="並び替え">
+            <option value="id">SORT: ID</option>
+            <option value="spectrum">SORT: SPECTRUM</option>
+            <option value="brightness">SORT: BRIGHTNESS</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="index-color-chips" class="index-color-chips" aria-label="色フィルター"></div>
+
+      <div id="index-grid" class="index-grid"></div>
+    </div>
+  </section>
+
+  <!-- 選択時のフロストホワイト検査カード -->
+  <aside id="inspector-card" class="inspector-card" aria-label="ロボット詳細・保存・Museプロンプト">
+    <div class="insp-header">
+      <div class="insp-title-block">
+        <div class="insp-title-row">
+          <h2 id="insp-id" class="insp-id">UNIT #001</h2>
+          <span id="insp-pickup" class="insp-pickup-badge" hidden>PICKUP ★</span>
+        </div>
+        <div id="insp-meta" class="insp-meta">SRC #001 // ORANGE // #B07F47</div>
+      </div>
+
+      <div class="insp-nav">
+        <button id="insp-prev" type="button" class="icon-btn" title="前へ (←)" aria-label="前のロボット">←</button>
+        <button id="insp-next" type="button" class="icon-btn" title="次へ (→)" aria-label="次のロボット">→</button>
+        <button id="insp-close" type="button" class="icon-btn" title="閉じる (Esc)" aria-label="検査カードを閉じる">×</button>
+      </div>
+    </div>
+
+    <div class="insp-tabs">
+      <button id="insp-tab-square" type="button" class="insp-tab is-active">1:1 原寸</button>
+      <button id="insp-tab-circle" type="button" class="insp-tab">Muse 丸アイコン</button>
+    </div>
+
+    <div id="insp-preview-square" class="insp-preview-square">
+      <img id="insp-img-square" src="" alt="選択中のミニロボット原寸プレビュー" />
+    </div>
+
+    <div id="insp-preview-circle" class="insp-preview-circle" hidden>
+      <div class="circle-main">
+        <img id="insp-img-circle-lg" src="" alt="Muse丸アイコンプレビュー" />
+      </div>
+      <div class="circle-sizes">
+        <div class="circle-size-item">
+          <img id="insp-img-circle-md" class="c-md" src="" alt="中サイズアイコン" />
+          <span>64px</span>
+        </div>
+        <div class="circle-size-item">
+          <img id="insp-img-circle-sm" class="c-sm" src="" alt="小サイズアイコン" />
+          <span>36px</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="insp-section">
+      <div class="insp-section-head">
+        <span class="insp-label">COLOR CHIP / REMIX</span>
+        <span id="insp-color-name" class="insp-color-name">Signal Orange · #FF521B</span>
+      </div>
+      <div id="insp-swatches" class="insp-swatches"></div>
+    </div>
+
+    <div class="insp-section">
+      <div class="insp-section-head">
+        <span class="insp-label">MUSE COPY-PASTE PROMPT</span>
+        <button id="insp-copy" type="button" class="copy-btn">COPY PROMPT</button>
+      </div>
+      <textarea id="insp-prompt" class="insp-prompt" rows="4" readonly aria-label="Muse用コピペプロンプト"></textarea>
+    </div>
+
+    <a id="insp-download" class="download-cta" href="#" download="jumping-singularity-001.jpg">
+      <span>SAVE HIGH-RES JPG (1024px)</span>
+      <span aria-hidden="true">↗</span>
+    </a>
+
+    <div class="insp-terms">
+      <span class="term-ok">色変え・改変・アレンジOK</span>
+      <span class="term-ok">クレジット不要</span>
+      <span class="term-ng">再配布・販売のみNG</span>
+    </div>
+  </aside>
+
+  <!-- INFO モーダル -->
+  <div id="info-modal" class="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+    <div class="info-card">
+      <div class="info-header">
+        <div>
+          <h2 id="info-modal-title" class="info-title">JUMPING SINGULARITY</h2>
+          <p class="info-subtitle">338 AI Mini Robot Avatar Archive for Muse</p>
+        </div>
+        <button id="info-close" type="button" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+
+      <div class="info-body">
+        <div class="info-block">
+          <h3>利用ガイドライン</h3>
+          <ul class="info-list">
+            <li><strong class="ok">OK:</strong> Muse等の個人アバター・アイコン利用、色変え・背景変更・プロンプトによる改変・アレンジ</li>
+            <li><strong class="ok">クレジット:</strong> 表記不要（自由にお使いください）</li>
+            <li><strong class="ng">NG:</strong> 元画像データの再配布・素材集としての二次配布・販売</li>
+          </ul>
+        </div>
+
+        <div class="info-block">
+          <h3>収録データ</h3>
+          <p class="info-text">
+            元データ343枚からSHA-256完全一致の重複5組を除去した <strong>全338体</strong> を収録。<br />
+            厳選フォルダの重複1組を整理した <strong>厳選91体</strong> にはオレンジの <code>★</code> マークが付いています。
+          </p>
+        </div>
+
+        <div class="info-block">
+          <h3>操作 &amp; ショートカット</h3>
+          <div class="shortcut-grid">
+            <span><kbd>1</kbd>–<kbd>4</kbd></span><span>HELIX / ZERO-G / SPHERE / INDEX</span>
+            <span><kbd>R</kbd></span><span>RANDOM JUMP（相棒召喚）</span>
+            <span><kbd>←</kbd> <kbd>→</kbd></span><span>前後のロボットへ移動</span>
+            <span><kbd>M</kbd></span><span>機械音 SFX ON / OFF</span>
+            <span><kbd>Esc</kbd></span><span>選択解除 / 閉じる</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 起動ローダー -->
+  <div id="loader" class="loader" aria-live="polite">
+    <div class="loader-inner">
+      <div class="loader-title">JUMPING SINGULARITY</div>
+      <div class="loader-track">
+        <div id="loader-bar" class="loader-bar"></div>
+      </div>
+      <div id="loader-text" class="loader-text">INITIALIZING 3D ARCHIVE...</div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
