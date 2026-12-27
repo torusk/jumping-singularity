@@ -18,7 +18,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=1.3" />
+  <link rel="stylesheet" href="css/duel.css?v=1.3" />
 </head>
 <body data-mode="helix">
   <!-- WebGL 3D Stage -->
@@ -74,6 +75,10 @@
     </div>
 
     <div class="top-actions">
+      <button id="btn-duel" type="button" class="action-btn btn-duel" title="1vs1 ランダム対戦アリーナ (D)">
+        <span class="duel-pip" aria-hidden="true">VS</span>
+        <span>DUEL</span>
+      </button>
       <button id="btn-random-jump" type="button" class="action-btn btn-jump" title="ランダムなロボットへ飛び込んで着地 (R)">
         <span class="btn-dot"></span>
         <span>RANDOM JUMP</span>
@@ -292,6 +297,91 @@
     </a>
   </aside>
 
+  <!-- 3D TOWER DUEL アリーナ HUD -->
+  <section id="duel-hud" class="duel-hud" aria-label="TOWER DUEL 1vs1 対戦アリーナ">
+    <div class="duel-topbar">
+      <div class="duel-status">
+        <span class="duel-badge">TOWER DUEL</span>
+        <span id="duel-round" class="duel-round">ROUND 01</span>
+        <span id="duel-streak" class="duel-streak" hidden>STREAK 0</span>
+      </div>
+
+      <div class="duel-mode-seg">
+        <button id="duel-mode-versus" type="button" class="duel-seg-btn is-active">VERSUS</button>
+        <button id="duel-mode-survival" type="button" class="duel-seg-btn">SURVIVAL</button>
+      </div>
+
+      <div class="duel-controls">
+        <button id="duel-skip" type="button" class="duel-ctrl-btn" title="別の2体を引き直す">SKIP</button>
+        <button id="duel-results" type="button" class="duel-ctrl-btn is-primary" title="結果とTOP推しロボを表示">RESULTS</button>
+        <button id="duel-exit" type="button" class="duel-ctrl-btn" title="アリーナを終了 (Esc)">× EXIT</button>
+      </div>
+    </div>
+
+    <div class="duel-vs-badge" aria-hidden="true">
+      <span class="duel-vs-ring"></span>
+      <span class="duel-vs-text">VS</span>
+    </div>
+
+    <div id="duel-winner-banner" class="duel-winner-banner" aria-live="polite">
+      <span class="winner-kicker">WINNER</span>
+      <span id="duel-winner-text" class="winner-text">UNIT #001 → F-333 (+2)</span>
+    </div>
+
+    <div class="duel-choices">
+      <div id="duel-card-left" class="duel-choice-card" data-side="0">
+        <div class="duel-choice-meta">
+          <span class="duel-swatch" id="duel-swatch-left"></span>
+          <div class="duel-choice-titles">
+            <strong id="duel-id-left">UNIT #001</strong>
+            <span id="duel-floor-left">F-333 · RANK #1</span>
+          </div>
+          <button id="duel-inspect-left" type="button" class="duel-mini-link" title="このロボットの詳細・Muse変身を開く">詳細 ↗</button>
+        </div>
+        <button id="duel-pick-left" type="button" class="duel-pick-btn">
+          <span>← CHOOSE</span>
+          <kbd>←</kbd>
+        </button>
+      </div>
+
+      <div id="duel-card-right" class="duel-choice-card" data-side="1">
+        <div class="duel-choice-meta">
+          <span class="duel-swatch" id="duel-swatch-right"></span>
+          <div class="duel-choice-titles">
+            <strong id="duel-id-right">UNIT #002</strong>
+            <span id="duel-floor-right">F-332 · RANK #2</span>
+          </div>
+          <button id="duel-inspect-right" type="button" class="duel-mini-link" title="このロボットの詳細・Muse変身を開く">詳細 ↗</button>
+        </div>
+        <button id="duel-pick-right" type="button" class="duel-pick-btn">
+          <span>CHOOSE →</span>
+          <kbd>→</kbd>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DUEL 結果サマリーモーダル -->
+  <div id="duel-result-modal" class="info-modal" role="dialog" aria-modal="true" aria-labelledby="duel-result-title">
+    <div class="duel-result-card">
+      <div class="info-header">
+        <div>
+          <h2 id="duel-result-title" class="info-title">DUEL RESULTS</h2>
+          <p id="duel-result-sub" class="info-subtitle">TOP CHAMPIONS · クリックして即 Muse 変身</p>
+        </div>
+        <button id="duel-result-close" type="button" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div id="duel-podium" class="duel-podium"></div>
+      <div class="duel-result-actions">
+        <button id="duel-continue" type="button" class="muse-cta">
+          <span>続けて DUEL する</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <button id="duel-return-tower" type="button" class="sub-action-btn duel-return-btn">ランキングタワーへ戻る</button>
+      </div>
+    </div>
+  </div>
+
   <!-- INFO モーダル -->
   <div id="info-modal" class="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
     <div class="info-card">
@@ -325,11 +415,12 @@
           <h3>操作 &amp; ショートカット</h3>
           <div class="shortcut-grid">
             <span><kbd>1</kbd>–<kbd>4</kbd></span><span>HELIX / ZERO-G / SPHERE / INDEX</span>
+            <span><kbd>D</kbd></span><span>TOWER DUEL（1vs1 ランダム対戦）</span>
             <span><kbd>R</kbd></span><span>RANDOM JUMP（相棒召喚）</span>
             <span><kbd>F</kbd></span><span>選択中をお気に入り登録 / 解除</span>
-            <span><kbd>←</kbd> <kbd>→</kbd></span><span>前後のロボットへ移動</span>
+            <span><kbd>←</kbd> <kbd>→</kbd></span><span>前後移動 / DUEL勝者選択</span>
             <span><kbd>M</kbd></span><span>機械音 SFX ON / OFF</span>
-            <span><kbd>Esc</kbd></span><span>選択解除 / 閉じる</span>
+            <span><kbd>Esc</kbd></span><span>選択解除 / DUEL終了 / 閉じる</span>
           </div>
         </div>
       </div>
@@ -350,6 +441,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=1.3"></script>
 </body>
 </html>

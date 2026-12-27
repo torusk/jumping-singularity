@@ -68,6 +68,7 @@ export class GalleryUI {
     this.fovEl = document.getElementById('fov-readout');
     this.toastEl = document.getElementById('toast');
 
+    this.btnDuel = document.getElementById('btn-duel');
     this.btnJump = document.getElementById('btn-random-jump');
     this.btnFav = document.getElementById('btn-fav-toggle');
     this.topFavCount = document.getElementById('top-fav-count');
@@ -129,6 +130,36 @@ export class GalleryUI {
     // INFOモーダル
     this.infoModal = document.getElementById('info-modal');
     this.infoClose = document.getElementById('info-close');
+
+    // DUEL HUD & 結果モーダル
+    this.duelHud = document.getElementById('duel-hud');
+    this.duelRound = document.getElementById('duel-round');
+    this.duelStreak = document.getElementById('duel-streak');
+    this.duelModeVersus = document.getElementById('duel-mode-versus');
+    this.duelModeSurvival = document.getElementById('duel-mode-survival');
+    this.duelSkip = document.getElementById('duel-skip');
+    this.duelResultsBtn = document.getElementById('duel-results');
+    this.duelExit = document.getElementById('duel-exit');
+    this.duelWinnerBanner = document.getElementById('duel-winner-banner');
+    this.duelWinnerText = document.getElementById('duel-winner-text');
+    this.duelCardLeft = document.getElementById('duel-card-left');
+    this.duelCardRight = document.getElementById('duel-card-right');
+    this.duelSwatchLeft = document.getElementById('duel-swatch-left');
+    this.duelSwatchRight = document.getElementById('duel-swatch-right');
+    this.duelIdLeft = document.getElementById('duel-id-left');
+    this.duelIdRight = document.getElementById('duel-id-right');
+    this.duelFloorLeft = document.getElementById('duel-floor-left');
+    this.duelFloorRight = document.getElementById('duel-floor-right');
+    this.duelPickLeft = document.getElementById('duel-pick-left');
+    this.duelPickRight = document.getElementById('duel-pick-right');
+    this.duelInspectLeft = document.getElementById('duel-inspect-left');
+    this.duelInspectRight = document.getElementById('duel-inspect-right');
+    this.duelResultModal = document.getElementById('duel-result-modal');
+    this.duelResultSub = document.getElementById('duel-result-sub');
+    this.duelResultClose = document.getElementById('duel-result-close');
+    this.duelPodium = document.getElementById('duel-podium');
+    this.duelContinue = document.getElementById('duel-continue');
+    this.duelReturnTower = document.getElementById('duel-return-tower');
 
     // 背景巨大タイポ
     this.bgTypo = document.querySelector('.bg-typography');
@@ -287,6 +318,43 @@ export class GalleryUI {
   }
 
   _bindEvents() {
+    this.btnDuel?.addEventListener('click', () => {
+      this.sound.unlock();
+      this.callbacks.onDuelStart?.();
+    });
+    this.duelExit?.addEventListener('click', () => {
+      this.sound.playTick(0.85);
+      this.callbacks.onDuelExit?.();
+    });
+    this.duelSkip?.addEventListener('click', () => {
+      this.callbacks.onDuelSkip?.();
+    });
+    this.duelResultsBtn?.addEventListener('click', () => {
+      this.callbacks.onDuelResults?.();
+    });
+    this.duelModeVersus?.addEventListener('click', () => {
+      this.callbacks.onDuelModeChange?.('versus');
+    });
+    this.duelModeSurvival?.addEventListener('click', () => {
+      this.callbacks.onDuelModeChange?.('survival');
+    });
+    this.duelPickLeft?.addEventListener('click', () => this.callbacks.onDuelPick?.(0));
+    this.duelPickRight?.addEventListener('click', () => this.callbacks.onDuelPick?.(1));
+    this.duelInspectLeft?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onDuelInspectSide?.(0);
+    });
+    this.duelInspectRight?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onDuelInspectSide?.(1);
+    });
+    this.duelResultClose?.addEventListener('click', () => this.closeDuelResults());
+    this.duelResultModal?.addEventListener('click', (ev) => {
+      if (ev.target === this.duelResultModal) this.closeDuelResults();
+    });
+    this.duelContinue?.addEventListener('click', () => this.callbacks.onDuelContinue?.());
+    this.duelReturnTower?.addEventListener('click', () => this.callbacks.onDuelReturnTower?.());
+
     this.btnJump?.addEventListener('click', () => {
       this.sound.unlock();
       this.sound.playJump();
@@ -547,24 +615,44 @@ export class GalleryUI {
 
     // 光学ターゲットブラケット
     if (this.bracket) {
-      const rect = data.selectedRect || data.hoveredRect;
-      const idx = data.selectedRect ? data.selectedIndex : data.hoveredIndex;
-      if (rect && idx >= 0) {
-        const robot = this.robots[idx];
-        const isFav = this.favorites.has(robot.id);
-        const floor = robot.floor ?? robot.index + 1;
-        const rank = robot.rank ?? this.metadata.total - floor + 1;
-        const pad = data.selectedRect ? 10 : 6;
-        this.bracket.style.opacity = '1';
-        this.bracket.style.transform = `translate3d(${rect.x - pad}px, ${rect.y - pad}px, 0)`;
-        this.bracket.style.width = `${rect.width + pad * 2}px`;
-        this.bracket.style.height = `${rect.height + pad * 2}px`;
-        this.bracket.classList.toggle('is-locked', Boolean(data.selectedRect));
-        if (this.bracketLabel) {
-          this.bracketLabel.textContent = `UNIT #${robot.id}${isFav ? ' ★' : ''} · F-${floor} (RANK #${rank})`;
+      if (data.duelActive) {
+        const s = data.duelHoveredSide;
+        const dRect = s >= 0 && data.duelRects ? data.duelRects[s] : null;
+        const dIdx = s >= 0 && data.duelPair ? data.duelPair[s] : -1;
+        if (dRect && dIdx >= 0) {
+          const robot = this.robots[dIdx];
+          const pad = 10;
+          this.bracket.style.opacity = '1';
+          this.bracket.style.transform = `translate3d(${dRect.x - pad}px, ${dRect.y - pad}px, 0)`;
+          this.bracket.style.width = `${dRect.width + pad * 2}px`;
+          this.bracket.style.height = `${dRect.height + pad * 2}px`;
+          this.bracket.classList.add('is-locked');
+          if (this.bracketLabel) {
+            this.bracketLabel.textContent = `CLICK TO CHOOSE #${robot.id}`;
+          }
+        } else {
+          this.bracket.style.opacity = '0';
         }
       } else {
-        this.bracket.style.opacity = '0';
+        const rect = data.selectedRect || data.hoveredRect;
+        const idx = data.selectedRect ? data.selectedIndex : data.hoveredIndex;
+        if (rect && idx >= 0) {
+          const robot = this.robots[idx];
+          const isFav = this.favorites.has(robot.id);
+          const floor = robot.floor ?? robot.index + 1;
+          const rank = robot.rank ?? this.metadata.total - floor + 1;
+          const pad = data.selectedRect ? 10 : 6;
+          this.bracket.style.opacity = '1';
+          this.bracket.style.transform = `translate3d(${rect.x - pad}px, ${rect.y - pad}px, 0)`;
+          this.bracket.style.width = `${rect.width + pad * 2}px`;
+          this.bracket.style.height = `${rect.height + pad * 2}px`;
+          this.bracket.classList.toggle('is-locked', Boolean(data.selectedRect));
+          if (this.bracketLabel) {
+            this.bracketLabel.textContent = `UNIT #${robot.id}${isFav ? ' ★' : ''} · F-${floor} (RANK #${rank})`;
+          }
+        } else {
+          this.bracket.style.opacity = '0';
+        }
       }
     }
 
@@ -961,5 +1049,112 @@ export class GalleryUI {
 
   syncAudioState() {
     this._syncAudioButton();
+  }
+
+  /* ---------- DUEL UI Control ---------- */
+  setDuelActive(active) {
+    this.body.classList.toggle('is-duel', active);
+    this.duelHud?.classList.toggle('is-active', active);
+    if (!active) {
+      this.duelWinnerBanner?.classList.remove('is-visible');
+      this.setDuelHover(-1);
+    }
+  }
+
+  setDuelModeUI(mode) {
+    this.duelModeVersus?.classList.toggle('is-active', mode === 'versus');
+    this.duelModeSurvival?.classList.toggle('is-active', mode === 'survival');
+  }
+
+  updateDuelPair({ leftRobot, rightRobot, round, streak, mode }) {
+    this.setDuelModeUI(mode);
+    if (this.duelRound) {
+      this.duelRound.textContent = `ROUND ${String(round).padStart(2, '0')}`;
+    }
+    if (this.duelStreak) {
+      const showStreak = mode === 'survival' && streak > 0;
+      this.duelStreak.hidden = !showStreak;
+      this.duelStreak.textContent = `STREAK ${streak}`;
+    }
+
+    if (leftRobot) {
+      if (this.duelIdLeft) this.duelIdLeft.textContent = `UNIT #${leftRobot.id}`;
+      if (this.duelFloorLeft) {
+        this.duelFloorLeft.textContent = `F-${leftRobot.floor} · RANK #${leftRobot.rank}`;
+      }
+      if (this.duelSwatchLeft) {
+        this.duelSwatchLeft.style.backgroundColor = leftRobot.color?.hex || '#cccccc';
+      }
+    }
+    if (rightRobot) {
+      if (this.duelIdRight) this.duelIdRight.textContent = `UNIT #${rightRobot.id}`;
+      if (this.duelFloorRight) {
+        this.duelFloorRight.textContent = `F-${rightRobot.floor} · RANK #${rightRobot.rank}`;
+      }
+      if (this.duelSwatchRight) {
+        this.duelSwatchRight.style.backgroundColor = rightRobot.color?.hex || '#cccccc';
+      }
+    }
+    this.duelWinnerBanner?.classList.remove('is-visible');
+  }
+
+  setDuelHover(side) {
+    this.duelCardLeft?.classList.toggle('is-hovered', side === 0);
+    this.duelCardRight?.classList.toggle('is-hovered', side === 1);
+  }
+
+  showDuelWinner(res) {
+    if (!this.duelWinnerBanner || !this.duelWinnerText || !res) return;
+    const delta = res.winnerDeltaFloor;
+    const deltaStr = delta > 0 ? ` (+${delta}F)` : delta === 0 ? ' (STAY)' : ` (${delta}F)`;
+    const streakStr = res.streak > 1 ? ` · ${res.streak}連勝!` : '';
+    this.duelWinnerText.textContent = `UNIT #${res.winner.id} → F-${res.winnerNewFloor}${deltaStr}${streakStr}`;
+    this.duelWinnerBanner.classList.add('is-visible');
+  }
+
+  openDuelResults(topList, totalRounds) {
+    if (!this.duelResultModal || !this.duelPodium) return;
+    if (this.duelResultSub) {
+      this.duelResultSub.textContent = `${totalRounds} ROUNDS PLAYED · クリックして即 Muse 変身`;
+    }
+    this.duelPodium.innerHTML = '';
+    topList.forEach((entry, idx) => {
+      const r = entry.robot;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'podium-card' + (idx === 0 ? ' is-first' : '');
+      card.addEventListener('click', () => {
+        this.callbacks.onDuelPickResultRobot?.(r.index);
+      });
+
+      const rank = document.createElement('span');
+      rank.className = 'podium-rank';
+      rank.textContent = idx === 0 ? '★ 1ST PICK' : idx === 1 ? '2ND PICK' : '3RD PICK';
+
+      const img = document.createElement('img');
+      img.className = 'podium-img';
+      img.src = r.thumb;
+      img.alt = `UNIT #${r.id}`;
+
+      const id = document.createElement('span');
+      id.className = 'podium-id';
+      id.textContent = `UNIT #${r.id}`;
+
+      const meta = document.createElement('span');
+      meta.className = 'podium-meta';
+      meta.textContent = `F-${r.floor} · RANK #${r.rank} · ${entry.wins}W`;
+
+      card.append(rank, img, id, meta);
+      this.duelPodium.appendChild(card);
+    });
+    this.duelResultModal.classList.add('is-open');
+  }
+
+  closeDuelResults() {
+    this.duelResultModal?.classList.remove('is-open');
+  }
+
+  isDuelResultsOpen() {
+    return this.duelResultModal?.classList.contains('is-open') || false;
   }
 }

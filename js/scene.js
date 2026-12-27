@@ -135,7 +135,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 `;
 
 export class GalleryScene {
-  constructor({ canvas, metadata, onSelect, onHover, onTelemetry, onProgress }) {
+  constructor({ canvas, metadata, onSelect, onHover, onTelemetry, onProgress, onDuelPick, onDuelHover }) {
     this.canvas = canvas;
     this.metadata = metadata;
     this.robots = metadata.robots;
@@ -145,6 +145,8 @@ export class GalleryScene {
     this.onHover = onHover;
     this.onTelemetry = onTelemetry;
     this.onProgress = onProgress;
+    this.onDuelPick = onDuelPick;
+    this.onDuelHover = onDuelHover;
 
     this.mode = 'helix';
     this.last3DMode = 'helix';
@@ -152,6 +154,23 @@ export class GalleryScene {
     this.hoveredIndex = -1;
     this.filterFlags = new Array(this.count).fill(true);
     this.favoriteIds = new Set();
+
+    // 3D TOWER DUEL アリーナ状態
+    this.duelHeroes = [];
+    this.duelState = {
+      active: false,
+      phase: 'idle', // 'idle' | 'enter' | 'choose' | 'resolve'
+      pair: [-1, -1],
+      phaseStart: 0,
+      startPos: [new THREE.Vector3(), new THREE.Vector3()],
+      startQuat: [new THREE.Quaternion(), new THREE.Quaternion()],
+      keepLeft: false,
+      winnerSide: -1,
+      hoveredSide: -1,
+      hoverAmt: [0, 0],
+      camSnapshotPos: new THREE.Vector3(),
+      camSnapshotLook: new THREE.Vector3(),
+    };
 
     // カメラ・操作状態
     this.clock = new THREE.Clock();
@@ -547,6 +566,271 @@ export class GalleryScene {
     this.heroGroup.add(imgMesh);
 
     this.scene.add(this.heroGroup);
+
+    // 3D DUEL 左右ヒーロープレート2体
+    this.duelHeroes = [this._createDuelHeroPlate(0), this._createDuelHeroPlate(1)];
+  }
+
+  _createDuelHeroPlate(side) {
+    const group = new THREE.Group();
+    group.visible = false;
+
+    const backGeo = new THREE.PlaneGeometry(PLATE_SIZE, PLATE_SIZE);
+    const backMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+    });
+    const backMesh = new THREE.Mesh(backGeo, backMat);
+    backMesh.position.z = -0.01;
+    backMesh.userData = { duelSide: side };
+    group.add(backMesh);
+
+    const edgeGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(PLATE_SIZE * 1.008, PLATE_SIZE * 1.008));
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0xcbd2dd,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const edgeLine = new THREE.LineSegments(edgeGeo, edgeMat);
+    edgeLine.position.z = 0.005;
+    group.add(edgeLine);
+
+    const innerSize = PLATE_SIZE * (1 - 0.038 * 2);
+    const imgGeo = new THREE.PlaneGeometry(innerSize, innerSize);
+    const imgMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      transparent: true,
+      opacity: 1,
+    });
+    const imgMesh = new THREE.Mesh(imgGeo, imgMat);
+    imgMesh.position.z = 0.002;
+    imgMesh.userData = { duelSide: side };
+    group.add(imgMesh);
+
+    group.userData = {
+      side,
+      robotIndex: -1,
+      backMat,
+      imgMat,
+      edgeMat,
+      hitMesh: imgMesh,
+      backMesh,
+    };
+    this.scene.add(group);
+    return group;
+  }
+
+  _loadDuelHeroTexture(side, robotIndex) {
+    const hero = this.duelHeroes[side];
+    if (!hero || robotIndex < 0) return;
+    const robot = this.robots[robotIndex];
+    hero.userData.robotIndex = robotIndex;
+
+    const applyTex = (tex) => {
+      if (hero.userData.robotIndex !== robotIndex) return;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      hero.userData.imgMat.map = tex;
+      hero.userData.imgMat.needsUpdate = true;
+      hero.visible = true;
+    };
+
+    const loadCached = (url) => {
+      if (this.textureCache.has(url)) {
+        return Promise.resolve(this.textureCache.get(url));
+      }
+      return this.textureLoader.loadAsync(url).then((tex) => {
+        this.textureCache.set(url, tex);
+        return tex;
+      });
+    };
+
+    loadCached(robot.thumb)
+      .then((tex) => {
+        applyTex(tex);
+        return loadCached(robot.full);
+      })
+      .then((fullTex) => applyTex(fullTex))
+      .catch(() => {});
+  }
+
+  rebuildHelixLayout() {
+    const dummy = new THREE.Object3D();
+    const helixRadius = 7.45;
+    const stepY = 0.142;
+    const stepAngle = 0.285;
+    for (let i = 0; i < this.count; i++) {
+      const floorIdx = (this.robots[i].floor ?? i + 1) - 1;
+      const angle = floorIdx * stepAngle;
+      const y = this.helixMinY + floorIdx * stepY;
+      const x = Math.cos(angle) * helixRadius;
+      const z = Math.sin(angle) * helixRadius;
+      const pos = new THREE.Vector3(x, y, z);
+      dummy.position.copy(pos);
+      dummy.lookAt(x * 2.0, y, z * 2.0);
+      this.layouts.helix[i] = {
+        pos,
+        quat: dummy.quaternion.clone(),
+        scale: 1.0,
+        angle,
+        baseRadius: helixRadius,
+        baseY: y,
+      };
+    }
+  }
+
+  startDuel(pair, { keepLeft = false } = {}) {
+    if (this.mode === 'index') {
+      this.setMode(this.last3DMode || 'helix', { preserveSelection: true });
+    }
+    if (this.selectedIndex >= 0) {
+      this.clearSelection({ silent: true });
+    }
+    this.jumpAnim = null;
+
+    const wasActive = this.duelState.active;
+    if (!wasActive) {
+      this.duelState.camSnapshotPos.copy(this.camera.position);
+      this.duelState.camSnapshotLook.copy(this.currentCamLook);
+    }
+
+    this.duelState.active = true;
+    this.duelState.phase = 'enter';
+    this.duelState.phaseStart = this.elapsed;
+    this.duelState.pair = [pair[0], pair[1]];
+    this.duelState.keepLeft = keepLeft && wasActive;
+    this.duelState.winnerSide = -1;
+    this.duelState.hoveredSide = -1;
+
+    [0, 1].forEach((side) => {
+      const idx = pair[side];
+      const hero = this.duelHeroes[side];
+      if (side === 0 && this.duelState.keepLeft && hero.visible) {
+        this.duelState.startPos[side].copy(hero.position);
+        this.duelState.startQuat[side].copy(hero.quaternion);
+      } else {
+        const srcPos = this.curPos[idx] ? this.curPos[idx] : new THREE.Vector3(side === 0 ? -8 : 8, 2, -6);
+        const srcQuat = this.curQuat[idx] ? this.curQuat[idx] : new THREE.Quaternion();
+        this.duelState.startPos[side].copy(srcPos);
+        this.duelState.startQuat[side].copy(srcQuat);
+        hero.position.copy(srcPos);
+        hero.quaternion.copy(srcQuat);
+      }
+      hero.userData.imgMat.opacity = 1;
+      hero.userData.backMat.opacity = 1;
+      hero.userData.edgeMat.color.setHex(0xcbd2dd);
+      this._loadDuelHeroTexture(side, idx);
+    });
+  }
+
+  resolveDuel(winnerSide) {
+    if (!this.duelState.active) return;
+    this.duelState.phase = 'resolve';
+    this.duelState.phaseStart = this.elapsed;
+    this.duelState.winnerSide = winnerSide;
+    this.duelState.hoveredSide = -1;
+    this.duelHeroes.forEach((h, s) => {
+      h.userData.edgeMat.color.setHex(s === winnerSide ? 0xff521b : 0xcbd2dd);
+    });
+  }
+
+  endDuel() {
+    if (!this.duelState.active) return;
+    this.duelState.active = false;
+    this.duelState.phase = 'idle';
+    this.duelState.pair = [-1, -1];
+    this.duelState.hoveredSide = -1;
+    this.duelState.winnerSide = -1;
+    this.duelHeroes.forEach((h) => {
+      h.visible = false;
+      h.userData.robotIndex = -1;
+    });
+    this.fovTarget = 45;
+  }
+
+  _getDuelSlotTransform(side, isCenter = false) {
+    const camPos = this.camera.position;
+    const look = this.currentCamLook;
+    const forward = this._tmpVec.copy(look).sub(camPos).normalize();
+    const right = this._tmpVec2.crossVectors(forward, this.camera.up).normalize();
+    const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const isNarrow = aspect < 1.05;
+    const dist = isNarrow ? 6.2 : 5.15;
+    const spread = isCenter ? 0 : isNarrow ? 1.02 : 1.62;
+    const sign = side === 0 ? -1 : 1;
+
+    const pos = camPos
+      .clone()
+      .addScaledVector(forward, dist + (isCenter ? -0.45 : 0))
+      .addScaledVector(right, sign * spread)
+      .addScaledVector(up, isNarrow ? 0.16 : 0.04);
+
+    const lookTarget = camPos
+      .clone()
+      .addScaledVector(right, isCenter ? 0 : sign * spread * 0.25);
+
+    this._tmpLookObj.position.copy(pos);
+    this._tmpLookObj.lookAt(lookTarget);
+    const quat = this._tmpLookObj.quaternion.clone();
+
+    return { pos, quat, isNarrow };
+  }
+
+  _pickDuelSide() {
+    if (!this.duelState.active || this.duelState.phase === 'resolve') return -1;
+    this._raycaster.setFromCamera(this.pointerNDC, this.camera);
+    const targets = [];
+    this.duelHeroes.forEach((h) => {
+      if (h.visible) {
+        targets.push(h.userData.hitMesh, h.userData.backMesh);
+      }
+    });
+    const hits = this._raycaster.intersectObjects(targets, false);
+    if (hits.length === 0) return -1;
+    return hits[0].object.userData.duelSide ?? -1;
+  }
+
+  _projectHeroBox(hero) {
+    if (!hero || !hero.visible) return null;
+    const half = PLATE_SIZE * hero.scale.x * 0.5;
+    const center = hero.position;
+    const quat = hero.quaternion;
+    const corners = [
+      new THREE.Vector3(-half, half, 0),
+      new THREE.Vector3(half, half, 0),
+      new THREE.Vector3(half, -half, 0),
+      new THREE.Vector3(-half, -half, 0),
+    ];
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let behind = false;
+    for (const c of corners) {
+      c.applyQuaternion(quat).add(center).project(this.camera);
+      if (c.z > 1 || c.z < -1) behind = true;
+      const sx = (c.x * 0.5 + 0.5) * w;
+      const sy = (-c.y * 0.5 + 0.5) * h;
+      minX = Math.min(minX, sx);
+      minY = Math.min(minY, sy);
+      maxX = Math.max(maxX, sx);
+      maxY = Math.max(maxY, sy);
+    }
+    if (behind) return null;
+    return {
+      x: minX,
+      y: minY,
+      width: Math.max(24, maxX - minX),
+      height: Math.max(24, maxY - minY),
+    };
   }
 
   _updateHeroTexture(robotIndex) {
@@ -637,7 +921,7 @@ export class GalleryScene {
           this.dragLastX = ev.clientX;
           this.dragLastY = ev.clientY;
 
-          if (this.selectedIndex === -1 && !this.jumpAnim) {
+          if (!this.duelState.active && this.selectedIndex === -1 && !this.jumpAnim) {
             if (this.mode === 'sphere') {
               this.sphereYawTarget -= dx * 0.0065;
               this.spherePitchTarget = clamp(this.spherePitchTarget + dy * 0.005, -1.1, 1.1);
@@ -662,6 +946,14 @@ export class GalleryScene {
         // キャンバス直接クリックのみ処理
         if (ev.target !== this.canvas) return;
         this._updatePointerNDC(ev);
+
+        if (this.duelState.active) {
+          const side = this._pickDuelSide();
+          if (side >= 0) {
+            this.onDuelPick?.(side);
+          }
+          return;
+        }
 
         const hitIdx = this._pickRobot();
         if (hitIdx >= 0) {
@@ -945,7 +1237,15 @@ export class GalleryScene {
     }
 
     // ホバー検出（ドラッグ中・INDEX時は無効）
-    if (this.mode !== 'index' && !this.isPointerDown && !this.jumpAnim) {
+    if (this.duelState.active) {
+      const side = this._pickDuelSide();
+      if (side !== this.duelState.hoveredSide) {
+        this.duelState.hoveredSide = side;
+        this.canvas.style.cursor = side >= 0 ? 'pointer' : 'default';
+        this.onDuelHover?.(side);
+      }
+      this.hoveredIndex = -1;
+    } else if (this.mode !== 'index' && !this.isPointerDown && !this.jumpAnim) {
       const hitIdx = this._pickRobot();
       if (hitIdx !== this.hoveredIndex) {
         this.hoveredIndex = hitIdx;
@@ -1019,6 +1319,9 @@ export class GalleryScene {
       let targetAlpha = 1.0;
       if (this.mode === 'index') {
         targetAlpha = 0.22;
+      } else if (this.duelState.active) {
+        const inDuelPair = i === this.duelState.pair[0] || i === this.duelState.pair[1];
+        targetAlpha = inDuelPair ? 0.0 : 0.22;
       } else if (!isMatch) {
         targetAlpha = 0.14;
         targetScale *= 0.76;
@@ -1066,6 +1369,94 @@ export class GalleryScene {
       this.heroGroup.scale.setScalar(this.curScale[this.heroActiveIndex]);
     }
 
+    // 3D DUEL 左右ヒーロープレートのアニメーション更新
+    if (this.duelState.active) {
+      const ds = this.duelState;
+      const age = this.elapsed - ds.phaseStart;
+
+      if (ds.phase === 'enter') {
+        const dur = 0.56;
+        const t = clamp(age / dur, 0, 1);
+        const e = easeOutCubic(t);
+
+        // FOV一時ブースト（バーンと飛び出す迫力）
+        this.fovCurrent = 45 + Math.sin(t * Math.PI) * 7.5;
+        this.camera.fov = this.fovCurrent;
+        this.camera.updateProjectionMatrix();
+
+        [0, 1].forEach((side) => {
+          const hero = this.duelHeroes[side];
+          const slot = this._getDuelSlotTransform(side, false);
+          const baseScale = slot.isNarrow ? 1.15 : 1.56;
+          if (side === 0 && ds.keepLeft) {
+            hero.position.lerp(slot.pos, Math.min(1, dt * 8));
+            hero.quaternion.slerp(slot.quat, Math.min(1, dt * 8));
+            hero.scale.setScalar(THREE.MathUtils.lerp(hero.scale.x, baseScale, Math.min(1, dt * 8)));
+          } else {
+            const startP = ds.startPos[side];
+            const midP = startP.clone().lerp(slot.pos, 0.5).add(new THREE.Vector3(0, 2.2, 0.8));
+            const inv = 1 - e;
+            hero.position.set(
+              inv * inv * startP.x + 2 * inv * e * midP.x + e * e * slot.pos.x,
+              inv * inv * startP.y + 2 * inv * e * midP.y + e * e * slot.pos.y,
+              inv * inv * startP.z + 2 * inv * e * midP.z + e * e * slot.pos.z
+            );
+            hero.quaternion.slerpQuaternions(ds.startQuat[side], slot.quat, e);
+            hero.scale.setScalar(THREE.MathUtils.lerp(0.65, baseScale, e));
+          }
+        });
+
+        if (t >= 1) {
+          ds.phase = 'choose';
+        }
+      } else if (ds.phase === 'choose') {
+        this.fovCurrent += (45 - this.fovCurrent) * Math.min(1, dt * 8);
+        if (Math.abs(this.camera.fov - this.fovCurrent) > 0.02) {
+          this.camera.fov = this.fovCurrent;
+          this.camera.updateProjectionMatrix();
+        }
+        [0, 1].forEach((side) => {
+          const hero = this.duelHeroes[side];
+          const isHov = ds.hoveredSide === side;
+          ds.hoverAmt[side] += ((isHov ? 1 : 0) - ds.hoverAmt[side]) * Math.min(1, dt * 11);
+          const slot = this._getDuelSlotTransform(side, false);
+          const bobY = Math.sin(this.elapsed * 2.1 + side * Math.PI) * 0.07;
+          const forwardPop = this._tmpVec.copy(this.currentCamLook).sub(this.camera.position).normalize();
+          const targetP = slot.pos.clone().addScaledVector(forwardPop, -ds.hoverAmt[side] * 0.45);
+          targetP.y += bobY;
+
+          const baseScale = slot.isNarrow ? 1.15 : 1.56;
+          hero.position.lerp(targetP, Math.min(1, dt * 9));
+          hero.quaternion.slerp(slot.quat, Math.min(1, dt * 9));
+          hero.scale.setScalar(
+            THREE.MathUtils.lerp(hero.scale.x, baseScale * (1 + ds.hoverAmt[side] * 0.075), Math.min(1, dt * 10))
+          );
+          hero.userData.edgeMat.color.setHex(isHov ? 0xff521b : 0xcbd2dd);
+        });
+      } else if (ds.phase === 'resolve') {
+        const t = clamp(age / 0.46, 0, 1);
+        const e = easeOutCubic(t);
+        [0, 1].forEach((side) => {
+          const hero = this.duelHeroes[side];
+          const isWin = side === ds.winnerSide;
+          if (isWin) {
+            const slot = this._getDuelSlotTransform(side, true);
+            const targetScale = slot.isNarrow ? 1.38 : 1.82;
+            hero.position.lerp(slot.pos, Math.min(1, dt * 10));
+            hero.quaternion.slerp(slot.quat, Math.min(1, dt * 10));
+            hero.scale.setScalar(THREE.MathUtils.lerp(hero.scale.x, targetScale, Math.min(1, dt * 10)));
+            hero.userData.imgMat.opacity = 1;
+            hero.userData.backMat.opacity = 1;
+          } else {
+            const fade = Math.max(0.05, 1 - e * 1.15);
+            hero.userData.imgMat.opacity = fade;
+            hero.userData.backMat.opacity = fade;
+            hero.scale.multiplyScalar(0.95);
+          }
+        });
+      }
+    }
+
     // カメラ位置の更新
     if (this.jumpAnim) {
       const tRaw = (this.elapsed - this.jumpAnim.startTime) / this.jumpAnim.duration;
@@ -1090,6 +1481,17 @@ export class GalleryScene {
         this.jumpAnim = null;
         this.fovTarget = 45;
       }
+    } else if (this.duelState.active) {
+      // アリーナ中はカメラをスナップショット付近にゆっくり浮遊させて背景の3D空間を活かす
+      const driftX = Math.sin(this.elapsed * 0.35) * 0.35;
+      const driftY = Math.cos(this.elapsed * 0.28) * 0.22;
+      this.desiredCamPos.set(
+        this.duelState.camSnapshotPos.x + driftX,
+        this.duelState.camSnapshotPos.y + driftY,
+        this.duelState.camSnapshotPos.z
+      );
+      this.camera.position.lerp(this.desiredCamPos, Math.min(1, dt * 3));
+      this.currentCamLook.lerp(this.duelState.camSnapshotLook, Math.min(1, dt * 3));
     } else if (this.selectedIndex >= 0 && this.mode !== 'index') {
       const { camPos, lookAt } = this._getFocusCameraTarget(this.selectedIndex);
       this.camera.position.lerp(camPos, Math.min(1, dt * 6.5));
@@ -1152,6 +1554,9 @@ export class GalleryScene {
       this.hoveredIndex >= 0 && this.hoveredIndex !== this.selectedIndex && this.mode !== 'index'
         ? this._projectBox(this.hoveredIndex)
         : null;
+    const duelRects = this.duelState.active
+      ? [this._projectHeroBox(this.duelHeroes[0]), this._projectHeroBox(this.duelHeroes[1])]
+      : null;
 
     this.onTelemetry?.({
       camX: this.camera.position.x,
@@ -1164,6 +1569,10 @@ export class GalleryScene {
       hoveredRect,
       selectedIndex: this.selectedIndex,
       hoveredIndex: this.hoveredIndex,
+      duelActive: this.duelState.active,
+      duelRects,
+      duelHoveredSide: this.duelState.hoveredSide,
+      duelPair: this.duelState.pair,
     });
   }
 

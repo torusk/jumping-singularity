@@ -1,6 +1,6 @@
 /**
  * JUMPING SINGULARITY — Precision Mechanical Sound Engine (Web Audio API)
- * 外部音声ファイル不要で、極小アルミクリック＆光学ロックオン音を生成する。
+ * 外部音声ファイル不要で、極小アルミクリック＆光学ロックオン＆DUEL対戦音を生成する。
  */
 
 const STORAGE_KEY = 'js_audio_enabled';
@@ -88,7 +88,6 @@ export class SoundEngine {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
 
-    // 1st detent
     const osc1 = this.ctx.createOscillator();
     const g1 = this.ctx.createGain();
     osc1.type = 'sine';
@@ -102,7 +101,6 @@ export class SoundEngine {
     osc1.start(now);
     osc1.stop(now + 0.034);
 
-    // 2nd crisp metallic latch
     const osc2 = this.ctx.createOscillator();
     const g2 = this.ctx.createGain();
     osc2.type = 'triangle';
@@ -213,5 +211,96 @@ export class SoundEngine {
     gain.connect(this.master);
     osc.start(now);
     osc.stop(now + 0.17);
+  }
+
+  /** DUEL: 2体が空間から飛び出す精密スウッシュ＆ダブルクリック */
+  playDuelDraw() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(290, now + 0.28);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(500, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + 0.14);
+    filter.frequency.exponentialRampToValueAtTime(600, now + 0.28);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.32);
+
+    // 着地ダブルアルミクリック
+    [0.24, 0.29].forEach((offset, i) => {
+      const c = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      c.type = 'triangle';
+      c.frequency.setValueAtTime(i === 0 ? 1500 : 1920, now + offset);
+      c.frequency.exponentialRampToValueAtTime(520, now + offset + 0.02);
+      cg.gain.setValueAtTime(0.0001, now + offset);
+      cg.gain.linearRampToValueAtTime(0.22, now + offset + 0.002);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.026);
+      c.connect(cg);
+      cg.connect(this.master);
+      c.start(now + offset);
+      c.stop(now + offset + 0.03);
+    });
+  }
+
+  /** DUEL: 勝者決定時の爽快ロック＆上昇チャイム */
+  playDuelWin() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const notes = [659.25, 987.77, 1318.51]; // E5 -> B5 -> E6
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.038;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(i === 2 ? 0.22 : 0.14, start + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  }
+
+  /** DUEL: 結果サマリー表示時の澄んだ3和音 */
+  playDuelFinish() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    const chord = [523.25, 659.25, 783.99, 1046.5]; // C major add octave
+    chord.forEach((freq, i) => {
+      const start = now + i * 0.055;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.14, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(start);
+      osc.stop(start + 0.46);
+    });
   }
 }

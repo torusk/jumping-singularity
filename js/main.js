@@ -1,11 +1,12 @@
 /**
- * JUMPING SINGULARITY — Application Entrypoint
+ * JUMPING SINGULARITY — Application Entrypoint (v1.3 + TOWER DUEL)
  */
 
-import { SoundEngine } from './audio.js';
-import { MechanicalDial, MODES } from './dial.js';
-import { GalleryScene } from './scene.js';
-import { GalleryUI } from './ui.js';
+import { SoundEngine } from './audio.js?v=1.3';
+import { MechanicalDial, MODES } from './dial.js?v=1.3';
+import { DuelManager } from './duel.js?v=1.3';
+import { GalleryScene } from './scene.js?v=1.3';
+import { GalleryUI } from './ui.js?v=1.3';
 
 function syncUrlUnit(robotId) {
   try {
@@ -39,12 +40,86 @@ async function bootstrap() {
   }
   const metadata = await resp.json();
 
+  const duel = new DuelManager(metadata);
   let scene = null;
   let dial = null;
   let ui = null;
+  let duelActive = false;
+  let duelBusy = false;
+  let duelAdvanceTimer = null;
+
+  const drawNextDuelRound = ({ forceFresh = false } = {}) => {
+    if (!scene || !ui) return;
+    duelBusy = false;
+    const { pair, keepLeft, round } = duel.nextPair({ forceFresh });
+    scene.startDuel(pair, { keepLeft });
+    ui.updateDuelPair({
+      leftRobot: metadata.robots[pair[0]],
+      rightRobot: metadata.robots[pair[1]],
+      round,
+      streak: duel.streak,
+      mode: duel.mode,
+    });
+    sound.playDuelDraw();
+  };
+
+  const startDuelSession = () => {
+    if (!scene || !ui) return;
+    sound.unlock();
+    clearTimeout(duelAdvanceTimer);
+    ui.closeInfo();
+    ui.closeDuelResults();
+    ui.openInspector(null);
+    syncUrlUnit(null);
+
+    if (scene.mode === 'index') {
+      const targetMode = scene.last3DMode || 'helix';
+      scene.setMode(targetMode, { preserveSelection: true });
+      dial?.setMode(targetMode, { silent: true });
+      ui.setMode(targetMode);
+    }
+
+    duelActive = true;
+    duel.startSession();
+    ui.setDuelActive(true);
+    drawNextDuelRound({ forceFresh: true });
+  };
+
+  const exitDuelSession = () => {
+    clearTimeout(duelAdvanceTimer);
+    duelActive = false;
+    duelBusy = false;
+    scene?.endDuel();
+    ui?.setDuelActive(false);
+    ui?.renderIndex();
+  };
+
+  const pickDuelWinner = (side) => {
+    if (!duelActive || duelBusy || !scene || !ui) return;
+    duelBusy = true;
+    sound.unlock();
+
+    const res = duel.recordWin(side);
+    if (!res) {
+      duelBusy = false;
+      return;
+    }
+
+    sound.playDuelWin();
+    scene.resolveDuel(side);
+    scene.rebuildHelixLayout();
+    ui.showDuelWinner(res);
+
+    clearTimeout(duelAdvanceTimer);
+    duelAdvanceTimer = setTimeout(() => {
+      if (!duelActive) return;
+      drawNextDuelRound();
+    }, 680);
+  };
 
   const switchMode = (mode) => {
     if (!MODES.includes(mode)) return;
+    if (duelActive) exitDuelSession();
     scene?.setMode(mode);
     dial?.setMode(mode);
     ui?.setMode(mode);
@@ -67,6 +142,15 @@ async function bootstrap() {
     scene.selectRobot(nextIdx);
   };
 
+  const inspectUnitFromDuel = (robotIdx) => {
+    if (robotIdx < 0) return;
+    ui.closeDuelResults();
+    exitDuelSession();
+    setTimeout(() => {
+      scene?.selectRobot(robotIdx, { cinematicJump: true });
+    }, 120);
+  };
+
   ui = new GalleryUI({
     metadata,
     sound,
@@ -74,6 +158,7 @@ async function bootstrap() {
       onModeChange: (mode) => switchMode(mode),
       onRandomJump: () => {
         if (!scene) return;
+        if (duelActive) exitDuelSession();
         const prevMode = scene.mode;
         scene.jumpToRandom();
         if (prevMode === 'index') {
@@ -103,6 +188,41 @@ async function bootstrap() {
         ui.openInspector(robot);
         syncUrlUnit(robot.id);
       },
+      // DUEL callbacks
+      onDuelStart: () => startDuelSession(),
+      onDuelExit: () => exitDuelSession(),
+      onDuelModeChange: (mode) => {
+        duel.setMode(mode);
+        ui.setDuelModeUI(mode);
+        sound.playTick(1.1);
+        drawNextDuelRound({ forceFresh: true });
+      },
+      onDuelPick: (side) => pickDuelWinner(side),
+      onDuelSkip: () => {
+        if (!duelActive || duelBusy) return;
+        sound.playTick(0.95);
+        drawNextDuelRound({ forceFresh: duel.mode === 'versus' });
+      },
+      onDuelInspectSide: (side) => {
+        const idx = duel.currentPair[side];
+        if (idx >= 0) inspectUnitFromDuel(idx);
+      },
+      onDuelResults: () => {
+        sound.playDuelFinish();
+        const top = duel.getSessionTop(3);
+        ui.openDuelResults(top, duel.roundCount);
+      },
+      onDuelContinue: () => {
+        ui.closeDuelResults();
+        if (!duelActive) startDuelSession();
+      },
+      onDuelReturnTower: () => {
+        ui.closeDuelResults();
+        exitDuelSession();
+      },
+      onDuelPickResultRobot: (robotIdx) => {
+        inspectUnitFromDuel(robotIdx);
+      },
     },
   });
 
@@ -110,6 +230,7 @@ async function bootstrap() {
     rootEl: document.getElementById('mechanical-dial'),
     sound,
     onModeChange: (mode) => {
+      if (duelActive) exitDuelSession();
       scene?.setMode(mode);
       ui?.setMode(mode);
       ui?.openInspector(null);
@@ -133,6 +254,13 @@ async function bootstrap() {
       }
       ui.openInspector(robot);
       syncUrlUnit(robot?.id || null);
+    },
+    onDuelHover: (side) => {
+      if (side >= 0) sound.playHover();
+      ui.setDuelHover(side);
+    },
+    onDuelPick: (side) => {
+      pickDuelWinner(side);
     },
     onTelemetry: (telemetry) => {
       ui.updateTelemetry(telemetry);
@@ -162,11 +290,41 @@ async function bootstrap() {
     const tag = ev.target?.tagName?.toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
+    if (duelActive) {
+      if (ev.key === 'ArrowLeft') {
+        ev.preventDefault();
+        pickDuelWinner(0);
+        return;
+      }
+      if (ev.key === 'ArrowRight') {
+        ev.preventDefault();
+        pickDuelWinner(1);
+        return;
+      }
+      if (ev.key === 'Escape') {
+        if (ui.isDuelResultsOpen()) {
+          ui.closeDuelResults();
+        } else {
+          exitDuelSession();
+        }
+        return;
+      }
+      if (ev.key === 's' || ev.key === 'S') {
+        if (!duelBusy) {
+          sound.playTick(0.95);
+          drawNextDuelRound({ forceFresh: duel.mode === 'versus' });
+        }
+        return;
+      }
+    }
+
     if (ev.key === '1') switchMode('helix');
     else if (ev.key === '2') switchMode('zero-g');
     else if (ev.key === '3') switchMode('sphere');
     else if (ev.key === '4') switchMode('index');
-    else if (ev.key === 'r' || ev.key === 'R') {
+    else if (ev.key === 'd' || ev.key === 'D') {
+      startDuelSession();
+    } else if (ev.key === 'r' || ev.key === 'R') {
       sound.unlock();
       sound.playJump();
       const prevMode = scene.mode;
@@ -193,6 +351,8 @@ async function bootstrap() {
     } else if (ev.key === 'Escape') {
       if (ui.isInfoOpen()) {
         ui.closeInfo();
+      } else if (ui.isDuelResultsOpen()) {
+        ui.closeDuelResults();
       } else if (scene.selectedIndex >= 0 || ui.currentRobot) {
         scene.clearSelection({ silent: true });
         ui.openInspector(null);
